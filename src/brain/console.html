@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64 256x256">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Combmind"><meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c1c1f" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/ui.css">
+<style>
+  .split { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 18px; align-items: start } @media (max-width: 960px) { .split { grid-template-columns: 1fr } }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px } .filters select { font-size: 13px; padding-top: 7px; padding-bottom: 7px }
+  .filters .search { flex: 1; min-width: 200px }
+  .panel-list { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); max-height: calc(100vh - 210px); overflow: auto; padding: 6px }
+  .detail { position: sticky; top: 76px }
+  .detail-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px } .detail-head .id { font-weight: 680; font-size: 15px }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line) }
+  .rec { margin: 8px 0 0; padding: 9px 12px; background: var(--acc-soft); border-radius: var(--r-sm); font-size: 13px; line-height: 1.45 }
+  .rec b { font-weight: 600 }
+  .quote { margin: 14px 0 0; padding: 10px 14px; background: var(--hover); border-radius: 10px; font-size: 13px; color: var(--mute) }
+  .hist { margin-top: 18px } .hist h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); margin: 0 0 8px }
+  .hist div { font-size: 12.5px; color: var(--mute); padding: 5px 0 5px 14px; border-left: 2px solid var(--line); position: relative }
+  .hist div::before { content: ""; position: absolute; left: -5px; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--line2) }
+  .copyrow { display: flex; gap: 8px; align-items: center; background: var(--hover); border-radius: 10px; padding: 6px 6px 6px 12px; margin: 8px 0 4px }
+  .copyrow code { background: none; padding: 0; flex: 1; overflow: auto; white-space: nowrap }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px } @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr } }
+  .switches { display: flex; flex-direction: column; gap: 12px; margin-top: 18px }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; box-shadow: var(--shadow) }
+  .stat .v { font-size: 24px; font-weight: 680; letter-spacing: -.02em } .stat .k { font-size: 12.5px; color: var(--mute) }
+  .kv th { width: 260px; color: var(--mute); font-weight: 550; white-space: normal } .kv td { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere }
+  @media (max-width: 820px) { .kv th { width: 40% } }   /* v0.26.0: on a phone the value keeps room to read */
+  .chips { display: flex; gap: 6px; flex-wrap: wrap }
+  td.name b { font-weight: 620 } td .sub { color: var(--faint); font-size: 12px }
+  td a.count { color: var(--acc); text-decoration: none; font-weight: 600 }
+  /* phone rules last: they must override the rules above */
+  @media (max-width: 820px) {                    /* v0.24.14: phones — list above, the picked record below (scrolled to) */
+    .panel-list { max-height: 55vh } .detail { position: static; scroll-margin-top: 64px }
+    .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } .stat { padding: 12px 14px }
+    .page-head h2 { font-size: 20px }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="/favicon.svg" alt=""><div>Combmind<div class="sub">console</div></div></div>
+    <nav class="nav" id="nav">
+      <a href="/"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Conversations</a>
+      <div class="side-sep"></div>
+      <a href="#/queue" data-r="queue"><svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Needs you<span class="count" id="queue-count"></span></a>
+      <a href="#/records" data-r="records"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Records</a>
+      <a href="#/preferences" data-r="preferences"><svg viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Preferences</a>
+      <a href="#/projects" data-r="projects"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projects</a>
+      <a href="#/inventory" data-r="inventory"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg>Inventory</a>
+      <a href="#/connections" data-r="connections"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Connections</a>
+      <a href="#/settings" data-r="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+      <a href="#/health" data-r="health"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 8L9 4l-3 8H2"/></svg>Health</a>
+    </nav>
+    <div class="side-foot">
+      <div class="who"><span class="avatar" id="avatar"></span><span id="me"></span></div>
+      <nav class="nav"><a href="/logout"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>Sign out</a></nav>
+    </div>
+  </aside>
+  <section class="content">
+    <div class="topbar mobile-only mobile-bar"><button class="icon-btn" id="menu-btn" title="Menu" aria-label="Menu"></button><h1 id="mobile-title">Combmind</h1></div>
+    <div class="page" id="main"></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const OWNER = {{OWNER_JSON}};
+const $ = s => document.querySelector(s);
+const el = (t, attrs, ...kids) => { const e = document.createElement(t);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v;
+    else if (k === "value") e.value = v; else if (k === "checked") e.checked = !!v; else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v); }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : String(k)); return e; };
+const svg = (paths, cls) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24");
+  s.setAttribute("class", cls || "icon"); s.innerHTML = paths; return s; };          // paths = static strings in this file only
+const ICON = { search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+               check: '<path d="M20 6 9 17l-5-5"/>', empty: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' };
+let ME = null;
+const toast = (msg, bad) => { const t = $("#toast"); t.textContent = msg; t.classList.toggle("bad", !!bad); t.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 3200); };
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": ME && ME.csrf || "" },
+                                          body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  if (r.status === 401) { location.href = "/login?next=" + encodeURIComponent("/console" + location.hash); throw new Error("signed out"); }
+  const d = await r.json();
+  if (!r.ok || d.error) { toast(d.error || ("Something went wrong (" + r.status + ")"), true); throw new Error(d.error || r.status); }
+  return d;
+}
+// One save pattern everywhere: the button says "Saving…", then "Saved ✓" (or shakes back on an error).
+async function busy(btn, fn, done) {
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Saving…";
+  try { const out = await fn(); btn.textContent = done || "Saved ✓"; setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 1400); return out; }
+  catch (e) { btn.textContent = label; btn.disabled = false; throw e; }
+}
+const qs = o => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== "" && v != null)).toString();
+const pill = s => el("span", { class: "pill " + s }, s.replace("_", " "));
+const fmt = s => (s || "").replace("T", " ").slice(0, 16);
+const head = (title, sub, ...extra) => el("div", { class: "page-head" }, el("div", { style: "display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap" },
+  el("div", { style: "flex:1;min-width:240px" }, el("h2", {}, title), sub ? el("p", {}, sub) : null), ...extra));
+const field = (label, input) => el("label", { class: "field" }, el("span", {}, label), input);
+const empty = text => el("div", { class: "empty" }, el("div", {}, svg(ICON.empty), el("div", {}, text)));
+
+// ── Records + Preferences ───────────────────────────────────────────────────────────────────────────
+async function records(fixedType) {
+  const main = $("#main"); main.replaceChildren();
+  const f = await api("/api/records/facets");
+  const sel = (name, opts, first) => el("select", { name }, el("option", { value: "" }, first), ...opts.map(o => el("option", { value: o }, o.replace("_", " "))));
+  const type = fixedType ? null : sel("type", f.types, "All types"), project = sel("project", f.projects, "All projects"),
+        status = sel("status", f.statuses, "Any status"), entity = sel("entity", f.entities, "Any entity"),
+        q = el("input", { placeholder: fixedType ? "Search preferences" : "Search records" });
+  const list = el("div", { class: "list" }), detail = el("div", { class: "detail" }), more = el("div", { class: "more" }, "Load more");
+  let offset = 0;
+  const addBtn = el("button", { onclick: () => edit(null, fixedType || "fact") }, svg(ICON.plus), fixedType ? "New preference" : "New record");
+  main.append(head(fixedType ? "Preferences" : "Records",
+      fixedType ? `How ${OWNER} likes things done — defaults every agent follows, and says so when a task needs otherwise. The must/nevers are rules, under Records.`
+                : "Everything Combmind knows for certain: decisions, rules, facts, lessons, open items. Every change keeps its history.", addBtn),
+    el("div", { class: "filters" }, el("div", { class: "search" }, svg(ICON.search), q), type, project, status, entity),
+    el("datalist", { id: "projlist" }, ...f.projects.map(p => el("option", { value: p }))),
+    el("div", { class: "split" }, el("div", { class: "panel-list" }, list, more), detail));
+  for (const s of [type, project, status, entity]) if (s) s.onchange = () => load(true);
+  let qt; q.oninput = () => { clearTimeout(qt); qt = setTimeout(() => load(true), 300); };
+  async function load(reset) {
+    if (reset) { offset = 0; list.replaceChildren(); }
+    const d = await api("/api/records?" + qs({ type: fixedType || type.value, project: project.value, status: status.value,
+                                                entity: entity.value, q: q.value, offset, limit: 60 }));
+    for (const r of d.records) list.append(el("div", { class: "item", onclick: e => { list.querySelectorAll(".on").forEach(x => x.classList.remove("on"));
+        e.currentTarget.classList.add("on"); show(r.id); } },
+      el("div", { class: "t" }, r.title), el("div", { class: "m" }, el("span", {}, r.id), pill(r.status), el("span", {}, r.project), r.entity ? el("span", { class: "faint" }, r.entity) : null)));
+    offset += d.records.length;
+    more.style.display = offset < d.total ? "" : "none";
+    if (!d.total) list.append(empty("Nothing matches these filters."));
+    if (reset && !detail.childElementCount) detail.replaceChildren(el("div", { class: "card" }, el("p", { class: "note" }, `${d.total} ${fixedType ? "preferences" : "records"} — pick one to read or edit it.`)));
+  }
+  more.onclick = () => load(false);
+  async function show(id) { const r = await api("/api/records/" + encodeURIComponent(id)); edit(r);
+    if (matchMedia("(max-width: 820px)").matches) detail.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  function edit(r, newType) {
+    const isNew = !r; r = r || { type: newType, project: "global", title: "", body: "", because: "", revisit_if: "", entity: "", status: "" };
+    const inp = (k, big) => big ? el("textarea", { value: r[k] || "" }) : el("input", { value: r[k] || "" });
+    const F = { title: inp("title"), body: inp("body", true), because: inp("because", true), revisit_if: inp("revisit_if"), entity: inp("entity") };
+    const reason = el("input", { placeholder: "What you changed, and why — kept in the history" });
+    const typeSel = isNew ? el("select", {}, ...["preference", "rule", "decision", "fact", "lesson", "event", "loose_end"].map(t => el("option", { value: t, selected: t === r.type }, t.replace("_", " ")))) : null;
+    const projIn = isNew ? el("input", { value: r.project, list: "projlist" }) : null;
+    const save = el("button", {}, isNew ? "Create" : "Save changes");
+    save.onclick = () => busy(save, async () => {
+      const b = Object.fromEntries(Object.entries(F).map(([k, v]) => [k, v.value]));
+      const out = isNew ? await api("/api/records", { ...b, type: typeSel.value, project: projIn.value })
+                        : await api("/api/records/" + r.id + "/amend", { ...b, reason: reason.value });
+      setTimeout(() => { load(true); show(out.id); }, 600);
+    }, isNew ? "Created ✓" : "Saved ✓");
+    const act = (label, outcome, cls, needs) => { const b = el("button", { class: cls || "ghost" }, label);
+      b.onclick = async () => {
+        let extra = {}, o = outcome;
+        if (needs === "text") { const t = prompt("How was it resolved? (kept in the record)"); if (!t) return; o = t; }
+        if (needs === "id") { const t = prompt("Superseded by which record? (e.g. D-0042)"); if (!t) return; extra.superseded_by = t; }
+        await busy(b, async () => { const out = await api("/api/records/" + r.id + "/resolve", { outcome: o, ...extra }); setTimeout(() => { show(out.id); load(true); }, 600); }, "Done ✓");
+      }; return b; };
+    const actions = [];
+    if (!isNew) {
+      if (r.status === "proposed") actions.push(act("Approve", "approve", " "), act("Decline", "decline", "danger"));
+      if (["loose_end", "message"].includes(r.type) && r.status === "open") actions.push(act("Mark resolved…", "", "ghost", "text"));
+      if (["decision", "fact", "rule", "preference"].includes(r.type) && !["superseded", "retired"].includes(r.status)) actions.push(act("Superseded by…", "supersede", "ghost", "id"));
+      if (["rule", "preference"].includes(r.type) && r.status === "active") actions.push(act("Retire", "retire", "danger"));
+    }
+    const isPref = r.type === "preference" || r.type === "rule";
+    detail.replaceChildren(el("div", { class: "card" },
+      el("div", { class: "detail-head" }, el("span", { class: "id" }, isNew ? "New" : r.id), isNew ? typeSel : pill(r.type.replace("_", " ")), isNew ? null : pill(r.status),
+         el("span", { class: "faint", style: "font-size:12.5px" }, isNew ? "" : `${r.project} · version ${r.version} · ${fmt(r.updated)}`)),
+      isNew ? field("Project (global = every project)", projIn) : null,
+      field("Title", F.title), field(isPref ? "Text (≤ 400 characters)" : "Text", F.body),
+      isPref ? null : el("div", { class: "grid2" }, field("Because", F.because), field("Revisit if", F.revisit_if)),
+      field("About (entities, comma list)", F.entity),
+      r.owner_quote ? el("div", { class: "quote" }, "“" + r.owner_quote + "”") : null,
+      isNew ? null : field("Reason for the change", reason),
+      el("div", { class: "actions" }, save, ...actions),
+      r.history ? el("div", { class: "hist" }, el("h4", {}, "History"), ...r.history.slice().reverse().map(h => el("div", {}, `v${h.version} · ${fmt(h.changed)} · ${h.actor} — ${h.note}`))) : null));
+  }
+  await load(true);
+  return { type, project, status, entity, load };
+}
+
+// ── Projects ────────────────────────────────────────────────────────────────────────────────────────
+async function projectsPage() {
+  const rows = await api("/api/settings/projects");
+  const tb = el("tbody");
+  for (const p of rows) {
+    const desc = el("input", { value: p.description, placeholder: "One line about it — shown as its card in the brief", style: "width:100%" });
+    const priv = el("input", { type: "checkbox", class: "toggle", checked: p.visibility_setting === "private" });
+    const emb = el("input", { type: "checkbox", class: "toggle", checked: p.embed });
+    const save = el("button", { class: "ghost" }, "Save");
+    save.onclick = () => busy(save, () => api("/api/settings/projects/" + encodeURIComponent(p.name),
+      { description: desc.value, visibility: priv.checked ? "private" : "open", embed: emb.checked }));
+    tb.append(el("tr", {}, el("td", { class: "name" }, el("b", {}, p.name), p.legacy_private ? el("div", { class: "sub" }, "also private in the legacy hub list") : null),
+      el("td", { style: "width:46%" }, desc), el("td", {}, priv), el("td", {}, emb), el("td", { style: "text-align:right" }, save)));
+  }
+  $("#main").replaceChildren(head("Projects", "Private projects are hidden from every other project's search — their own agents still see them. Meaning search sends a project's text to the embedding server."),
+    el("div", { class: "table-card" }, el("table", {}, el("thead", {}, el("tr", {}, ...["Project", "Description", "Private", "Meaning search", ""].map(h => el("th", {}, h)))), tb)));
+}
+
+// ── Inventory ───────────────────────────────────────────────────────────────────────────────────────
+async function inventoryPage() {
+  const d = await api("/api/inventory");
+  $("#main").replaceChildren(head("Inventory", d.source ? `Everything the agents can recognise by name — read from ${d.source}. Edit that file; this page follows.`
+                                                       : "No inventory file yet — the names used as record tags are the entity list."),
+    el("div", { class: "table-card" }, el("table", {}, el("thead", {}, el("tr", {}, ...["Name", "Kind", "Role", "Runs on", "Access", "Records"].map(h => el("th", {}, h)))),
+      el("tbody", {}, ...d.entities.map(e => el("tr", {}, el("td", { class: "name" }, el("b", {}, e.name), e.aliases.length ? el("div", { class: "sub" }, e.aliases.join(", ")) : null),
+        el("td", { class: "mute" }, e.kind), el("td", {}, e.role), el("td", { class: "mute" }, e.runs_on), el("td", {}, e.access ? el("code", {}, e.access) : null),
+        el("td", {}, e.records ? el("a", { class: "count", href: "#/records?entity=" + encodeURIComponent(e.name) }, String(e.records)) : el("span", { class: "faint" }, "—"))))))),
+    d.tags_not_in_inventory.length ? el("div", { class: "card", style: "margin-top:16px" }, el("h3", {}, "Tags that aren't in the inventory"),
+      el("p", { class: "note" }, "Records are tagged with these names, but the inventory doesn't know them — a typo, or something worth adding."),
+      el("div", { class: "chips" }, ...d.tags_not_in_inventory.map(t => el("a", { class: "pill", href: "#/records?entity=" + encodeURIComponent(t.name), style: "text-decoration:none" }, `${t.name} · ${t.records}`)))) : null);
+}
+
+// ── Settings ────────────────────────────────────────────────────────────────────────────────────────
+async function settingsPage() {
+  const s = await api("/api/settings/security");
+  const main = $("#main");
+  if (s.mode !== "builtin") { main.replaceChildren(head("Settings", "Sign-in is handled by your reverse proxy (BRAIN_VIEWER_AUTH=proxy)."), aiCard(), sessionCard()); return; }
+  const cards = [];
+  if (s.user.source !== "oidc") {
+    const cur = el("input", { type: "password", autocomplete: "current-password" }), nw = el("input", { type: "password", autocomplete: "new-password" }),
+          nw2 = el("input", { type: "password", autocomplete: "new-password" }), btn = el("button", {}, "Change password");
+    btn.onclick = () => { if (nw.value !== nw2.value) return toast("The new passwords don't match", true);
+      busy(btn, async () => { await api("/api/settings/password", { current: cur.value, new: nw.value }); cur.value = nw.value = nw2.value = ""; }, "Changed ✓"); };
+    cards.push(el("div", { class: "card" }, el("h3", {}, "Your account"), el("p", { class: "note" }, `Signed in as ${s.user.username}.`),
+      field("Current password", cur), el("div", { class: "grid2" }, field("New password (12+ characters)", nw), field("New password again", nw2)),
+      el("div", { class: "actions" }, btn)));
+  }
+  const v = (k, ph) => el("input", { value: s[k] || "", placeholder: ph || "" });
+  const F = { oidc_label: v("oidc_label", "Sign in with Pocket ID"), oidc_issuer: v("oidc_issuer", "https://id.example.com"), oidc_client_id: v("oidc_client_id"),
+              oidc_scopes: el("input", { value: s.oidc_scopes || "openid email profile groups" }), oidc_allowed_groups: v("oidc_allowed_groups", "admins"),
+              oidc_allowed_emails: v("oidc_allowed_emails", "you@example.com") };
+  const secret = el("input", { type: "password", autocomplete: "off", placeholder: s.oidc_client_secret_set ? "•••••••• stored encrypted — type to replace" : "" });
+  const enabled = el("input", { type: "checkbox", class: "toggle", checked: s.oidc_enabled === "on" }), pwOn = el("input", { type: "checkbox", class: "toggle", checked: s.password_login !== "off" });
+  const testOut = el("span", { class: "note" }), testBtn = el("button", { class: "ghost" }, "Test issuer");
+  testBtn.onclick = async () => { testBtn.disabled = true; testOut.textContent = "Checking…";
+    try { const d = await api("/api/settings/security/test", { issuer: F.oidc_issuer.value });
+      testOut.replaceChildren(d.ok ? el("span", { style: "color:var(--ok)" }, `✓ Found ${d.issuer}`) : el("span", { style: "color:var(--err)" }, "✗ " + d.error)); }
+    finally { testBtn.disabled = false; } };
+  const saveSso = el("button", {}, "Save sign-on settings");
+  saveSso.onclick = () => busy(saveSso, async () => {
+    const b = Object.fromEntries(Object.entries(F).map(([k, x]) => [k, x.value]));
+    b.oidc_enabled = enabled.checked ? "on" : "off"; b.password_login = pwOn.checked ? "on" : "off";
+    if (secret.value) b.oidc_client_secret = secret.value;
+    await api("/api/settings/security", b); secret.value = ""; setTimeout(settingsPage, 1500);
+  });
+  const copyBtn = el("button", { class: "icon-btn", title: "Copy" }, svg(ICON.copy));
+  copyBtn.onclick = () => { navigator.clipboard.writeText(s.redirect_uri); copyBtn.replaceChildren(svg(ICON.check)); setTimeout(() => copyBtn.replaceChildren(svg(ICON.copy)), 1400); };
+  cards.push(el("div", { class: "card" }, el("h3", {}, "Single sign-on"),
+    el("p", { class: "note" }, "Create an OIDC client in your identity provider (Pocket ID, Authentik, Keycloak, Google …) with this callback URL. PKCE on, not a public client."),
+    el("div", { class: "copyrow" }, el("code", {}, s.redirect_uri), copyBtn),
+    s.viewer_url ? null : el("p", { class: "note", style: "color:var(--warn)" }, "BRAIN_VIEWER_URL isn't set — the callback URL was guessed from this page's address. Set it in the compose file."),
+    el("div", { class: "grid2" }, field("Button label", F.oidc_label), field("Issuer URL", F.oidc_issuer)),
+    el("div", { style: "display:flex;gap:10px;align-items:center;margin-top:8px" }, testBtn, testOut),
+    el("div", { class: "grid2" }, field("Client ID", F.oidc_client_id), field("Client secret — stored encrypted, never shown again", secret)),
+    field("Scopes", F.oidc_scopes),
+    el("div", { class: "grid2" }, field("Allowed groups (comma list)", F.oidc_allowed_groups), field("Allowed emails (comma list)", F.oidc_allowed_emails)),
+    el("div", { class: "switches" }, el("label", { class: "switch" }, enabled, "Single sign-on"),
+      el("label", { class: "switch" }, pwOn, "Password sign-in — switch off only once single sign-on works")),
+    el("div", { class: "actions" }, saveSso)));
+  cards.push(el("div", { class: "card" }, el("h3", {}, "Signed-in sessions"), el("p", { class: "note" }, "Everywhere you're signed in right now."),
+    el("table", {}, el("tbody", {}, ...s.sessions.map(x => { const b = el("button", { class: "danger" }, "Sign out");
+      b.onclick = () => busy(b, async () => { await api(`/api/settings/sessions/${x.id}/revoke`, {}); setTimeout(settingsPage, 800); }, "Signed out ✓");
+      return el("tr", {}, el("td", {}, pill(x.via)), el("td", { class: "mute" }, x.ip), el("td", { class: "faint", style: "font-size:12px" }, x.agent.slice(0, 80)),
+                el("td", { class: "mute", style: "white-space:nowrap" }, "active " + new Date(x.last_seen * 1000).toLocaleString()), el("td", { style: "text-align:right" }, b)); })))));
+  cards.push(el("div", { class: "card" }, el("h3", {}, "Secrets"), el("p", { class: "note" }, s.secret_key_from_env
+      ? "✓ Stored secrets are encrypted with a key that lives outside the data folder (BRAIN_SECRET_KEY)."
+      : "The encryption key sits in the data folder. Set BRAIN_SECRET_KEY in the environment so a copy of the data alone can't decrypt anything.")));
+  cards.push(aiCard(), sessionCard());
+  main.replaceChildren(head("Settings", "Sign-in, single sign-on and sessions."), ...cards);
+}
+
+// ── AI model (v0.19.0): which AI the nightly curator uses — the ChatGPT sign-in happens right here ───────────────
+function aiCard() {
+  const card = el("div", { class: "card" }, el("h3", {}, "AI model — the nightly curator"), el("p", { class: "note" }, "Loading…"));
+  api("/api/ai").then(a => fillAi(card, a)).catch(() => {});
+  return card;
+}
+function fillAi(card, a) {
+  const redraw = () => api("/api/ai").then(x => fillAi(card, x));
+  let provider = a.provider;
+  const seg = el("div", { class: "seg", style: "margin:14px 0 4px;max-width:420px" });
+  const panes = el("div");
+  const choices = [["chatgpt", "ChatGPT plan"], ["address", "Model address"], ["off", "Off"]];
+  const paint = () => { seg.replaceChildren(...choices.map(([v, t]) => { const b = el("button", { class: provider === v ? "on" : "" }, t); b.onclick = () => { provider = v; paint(); }; return b; }));
+    panes.replaceChildren(provider === "chatgpt" ? chatgptPane() : provider === "address" ? addressPane() : el("p", { class: "note" }, "The curator doesn't run. Agents still record as they work.")); };
+  const effort = el("select", {}, ...[["low", "Low"], ["medium", "Medium — recommended"], ["high", "High"]].map(([v, t]) => el("option", { value: v }, t)));
+  effort.value = a.effort || "medium";
+  const model = el("select", {}), url = el("input", { value: a.url, placeholder: "http://ollama:11434/v1 or https://…/v1" }),
+        name = el("input", { value: provider === "address" ? a.model : "", placeholder: "model name, e.g. gpt-oss:20b" }),
+        key = el("input", { type: "password", placeholder: a.has_key ? "•••••• saved — type to replace" : "only if the address needs one", autocomplete: "off" });
+  function chatgptPane() {
+    const c = a.chatgpt;
+    if (!c.connected) {
+      const go = el("button", {}, "Connect ChatGPT"), addr = el("input", { placeholder: "http://127.0.0.1:1455/auth/callback?code=…" }), fin = el("button", {}, "Finish");
+      const step2 = el("div", { hidden: true }, el("p", { class: "note" }, "After you sign in, that tab shows “This site can’t be reached” — that's expected. Copy the address from its address bar and paste it here:"),
+        el("div", { class: "actions" }, el("div", { style: "flex:1;min-width:260px" }, addr), fin));
+      go.onclick = async () => { const r = await api("/api/ai/chatgpt/start", {}); window.open(r.url, "_blank", "noopener"); step2.hidden = false; addr.focus(); };
+      fin.onclick = () => busy(fin, async () => { const r = await api("/api/ai/chatgpt/finish", { address: addr.value }); toast("Connected" + (r.account ? " as " + r.account : "")); setTimeout(redraw, 700); }, "Connected ✓");
+      return el("div", {}, el("p", { class: "note" }, "Uses your own ChatGPT plan (Plus or higher) through OpenAI's Sign in with ChatGPT for self-hosted apps — no API key, no extra bill. It counts toward the same usage as Codex. Combmind can't see your ChatGPT chats."),
+        el("div", { class: "actions", style: "margin-top:10px" }, go), step2);
+    }
+    const models = c.models || [];
+    model.replaceChildren(...models.map(m => el("option", { value: m.slug }, m.name)));
+    if (a.model && models.some(m => m.slug === a.model)) model.value = a.model;
+    const off = el("button", { class: "danger" }, "Disconnect");
+    off.onclick = () => { if (confirm("Disconnect ChatGPT? The curator stops until you connect again.")) busy(off, async () => { await api("/api/ai/chatgpt/disconnect", {}); setTimeout(redraw, 600); }, "Disconnected"); };
+    return el("div", {}, el("p", { class: "note" }, el("b", {}, "Connected"), c.account ? ` as ${c.account}` : "", " — Combmind renews the sign-in by itself."),
+      c.models_error ? el("p", { class: "note", style: "color:var(--err)" }, "Couldn't list models: " + c.models_error) : null,
+      el("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px" },
+        field("Model (smaller = lighter on your plan)", model), field("Thinking (more = better judgement, more usage)", effort)),
+      el("div", { class: "actions", style: "margin-top:10px" }, off));
+  }
+  function addressPane() {
+    return el("div", {}, el("p", { class: "note" }, "Any OpenAI-compatible address: your Ollama, CLIProxyAPI, LM Studio, OpenRouter, or a provider's API with a key."),
+      field("Address", url), field("Model", name), field("Key", key));
+  }
+  const budget = el("input", { type: "number", value: a.budget_tokens, min: 5000, step: 5000 }), at = el("input", { type: "time", value: a.curate_at });
+  const priv = el("input", { type: "checkbox", class: "toggle", checked: a.include_private });
+  const save = el("button", {}, "Save"), test = el("button", { class: "ghost" }, "Test");
+  save.onclick = () => busy(save, async () => {
+    const body = { provider, budget_tokens: +budget.value, curate_at: at.value, include_private: priv.checked };
+    if (provider === "chatgpt") Object.assign(body, { model: model.value, effort: effort.value });
+    if (provider === "address") Object.assign(body, { url: url.value, model: name.value, ai_key: key.value });
+    await api("/api/ai", body); setTimeout(redraw, 900);
+  });
+  test.onclick = () => busy(test, async () => { const r = await api("/api/ai/test", {}); toast(r.ok ? `Works — “${r.reply}” in ${r.seconds}s` : r.error, !r.ok); }, "Tested");
+  const runs = (a.runs || []).map(r => el("tr", {}, el("th", { style: "white-space:nowrap" }, fmt(r.at)),
+    el("td", {}, `recorded ${r.recorded.length}, asked ${r.questions.length} · ${(r.usage.input_tokens || 0).toLocaleString()} tokens in`, r.note ? el("div", { class: "sub" }, r.note) : null)));
+  card.replaceChildren(...[el("h3", {}, "AI model — the nightly curator"),
+    el("p", { class: "note" }, "Every night the curator reads the day's conversations and writes down what the agents didn't: facts, lessons and open items; decisions and preferences only with your own words, checked word for word. Anything unclear becomes a question in that project's brief."),
+    seg, panes,
+    el("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 16px" },
+      field("Daily cap (tokens)", budget), field("Runs at", at)),
+    a.cap ? el("p", { class: "note", style: "margin:4px 0 0" }, a.cap.plain) : null,
+    el("label", { style: "display:flex;gap:10px;align-items:center;margin-top:16px;font-size:13.5px;cursor:pointer" }, priv, "Also read private projects (they'd be sent to this AI)"),
+    el("div", { class: "actions", style: "margin-top:16px" }, save, test),
+    runs.length ? el("div", { class: "table-card", style: "margin-top:16px" }, el("table", { class: "kv" }, el("tbody", {}, ...runs))) : null].filter(Boolean));
+  paint();
+}
+
+// ── Session check (v0.20.0): how much the agents bring up when a session starts ────────────────────────────────
+function sessionCard() {
+  const card = el("div", { class: "card" }, el("h3", {}, "Session check"));
+  const opts = [["quiet", "Quiet", "Only when something is broken. What waits for you stays in Needs you."],
+                ["normal", "Normal", "Plus one line about once a day (or when something new arrives): how many items wait for you in Needs you. Up to 2 of the curator's questions for that project, and very old open items about once a month."],
+                ["thorough", "Thorough", "Everything, every session: the Needs you count, all questions and old open items."]];
+  api("/api/ai").then(a => {
+    let cur = a.attention || "normal";
+    const seg = el("div", { class: "seg", style: "margin:12px 0 6px;max-width:420px" }), note = el("p", { class: "note" });
+    const paint = () => { seg.replaceChildren(...opts.map(([v, t]) => { const b = el("button", { class: cur === v ? "on" : "" }, t);
+      b.onclick = async () => { cur = v; paint(); await api("/api/ai", { attention: v }); toast("Saved ✓"); }; return b; }));
+      note.textContent = opts.find(o => o[0] === cur)[2]; };
+    // v0.25.0 (D-0226): safe automatic fixes — on by default
+    const fix = el("input", { type: "checkbox", class: "toggle", checked: a.autofix !== false });
+    fix.onchange = async () => { await api("/api/ai", { autofix: fix.checked }); toast(fix.checked ? "Automatic fixes on ✓" : "Automatic fixes off ✓"); };
+    card.replaceChildren(el("h3", {}, "Session check"),
+      el("p", { class: "note" }, "When an agent starts a session it checks in with Combmind: anything broken, the curator's questions, items left open for months. Nothing to report = it says nothing. How much should it bring up?"),
+      seg, note,
+      el("h3", { style: "margin-top:20px" }, "Housekeeping"),
+      el("label", { style: "display:flex;gap:10px;align-items:center;margin:10px 0 4px;cursor:pointer" }, fix, "Fix safe things automatically"),
+      el("p", { class: "note" }, "Adds tags for the machines and services in your inventory that a record's title names — when it's written, and each night for older records. Each change is kept in the record's history. Anything that needs a judgment call waits for you instead."));
+    paint();
+  }).catch(() => {});
+  return card;
+}
+
+// ── Needs you (v0.25.1, brain D-0226): the owner's decisions — everything safe the brain fixes by itself ─────────────
+const QUEUE_KIND = {
+  approve: ["Waiting for your OK", "Stored as proposed — agents treat them as undecided until you answer."],
+  quote: ["Approvals to confirm", "Marked as approved by you, but your exact words weren't found in your messages."],
+  fix: ["Suggested fixes", "The curator's proposals — nothing changes until you accept."],
+  question: ["The curator's questions", "Things it found in conversations and isn't sure about."],
+  size: ["Big briefs", "What every agent reads at the start of every session in that project."],
+  stale: ["Still wanted?", "Open for over a month without a touch."] };
+const QUEUE_BUTTONS = {          // [action, label, class, prompt for a typed answer]
+  approve: [["approve", "Approve"], ["decline", "Decline", "danger"]],
+  quote: [["confirm", "Yes, I approved it"], ["decline", "No, I didn't", "danger"]],
+  fix: [["accept", "Accept"], ["decline", "Decline", "ghost"]],
+  question: [["answer", "Answer…", "", "Your answer (kept with the question):"], ["dismiss", "Not worth keeping", "ghost"]],
+  size: [["fine", "Fine as is", "ghost"]],
+  stale: [["done", "Done"], ["keep", "Still wanted", "ghost"], ["drop", "Drop it", "ghost"]] };
+async function refreshQueueCount() {
+  try { const r = await fetch("/api/queue"); if (!r.ok) return; const d = await r.json(); $("#queue-count").textContent = d.total ? String(d.total) : ""; } catch (e) {}
+}
+async function queuePage() {
+  const d = await api("/api/queue");
+  $("#queue-count").textContent = d.total ? String(d.total) : "";
+  const main = $("#main");
+  const intro = head("Needs you", `Decisions only you can make. Everything Combmind can fix safely, it fixes by itself.`);
+  if (!d.total) { main.replaceChildren(intro, empty("Nothing waits for you — everything is tidy.")); return; }
+  const answer = async (btn, it, action, extra) => busy(btn, async () => {
+    await api("/api/queue/act", { kind: it.kind, id: it.id, action, ...(extra || {}) }); setTimeout(queuePage, 500); }, "Done ✓");
+  const card = it => {
+    const btns = [], rec = it.recommend;
+    // v0.28.0 (D-0416): the recommended answer is the filled button; without one, the card looks as before
+    const b = (label, action, cls, ask) => {
+      if (rec) cls = rec.action === action ? "" : (cls === "danger" ? "danger" : "ghost");
+      const x = el("button", { class: cls || "" }, label);
+      x.onclick = () => { let extra; if (ask) { const t = prompt(ask, rec && rec.action === action && rec.answer ? rec.answer : ""); if (!t) return; extra = { text: t }; } answer(x, it, action, extra); }; return x; };
+    for (const [action, label, cls, ask] of QUEUE_BUTTONS[it.kind] || []) btns.push(b(label, action, cls, ask));
+    const label = a => ((QUEUE_BUTTONS[it.kind] || []).find(x => x[0] === a) || [a, a])[1].replace("…", "");
+    const means = Object.entries(it.answers || {}).map(([a, d]) => `${label(a)}: ${d}`).join(" · ");
+    return el("div", { class: "card", style: "margin-bottom:10px" },
+      el("div", { class: "detail-head" }, el("span", { class: "faint", style: "font-size:12.5px;font-weight:600" }, it.id), pill(it.project), it.type ? pill(it.type) : null),
+      el("div", { style: "font-weight:600;margin:6px 0 2px" }, it.title || ""),
+      it.text ? el("p", { class: "note", style: "margin:4px 0 0" }, it.text.length > 280 ? it.text.slice(0, 280) + "…" : it.text) : null,
+      it.change ? el("p", { class: "note", style: "margin:6px 0 0" }, it.change) : null,
+      it.quote ? el("div", { class: "quote" }, "“" + it.quote + "”") : null,
+      el("p", { class: "note", style: "margin:8px 0 10px" }, it.why || ""),
+      rec ? el("div", { class: "rec", style: "margin:0 0 10px" }, el("b", {}, `Recommended: ${label(rec.action)}`), rec.why ? " — " + rec.why : "",
+        rec.answer ? el("div", { class: "faint", style: "margin-top:3px" }, `Answer it would save: “${rec.answer}”`) : null) : null,
+      el("div", { class: "actions" }, ...btns),
+      means ? el("p", { class: "note faint", style: "margin:8px 0 0;font-size:12px" }, means) : null);
+  };
+  const recd = d.items.filter(i => i.recommend);
+  let applyCard = null;
+  if (recd.length) {
+    const count = {}; for (const it of recd) { const l = ((QUEUE_BUTTONS[it.kind] || []).find(x => x[0] === it.recommend.action) || [0, it.recommend.action])[1].replace("…", ""); count[l] = (count[l] || 0) + 1; }
+    const summary = Object.entries(count).map(([l, n]) => `${l} ${n}`).join(" · ");
+    const go = el("button", {}, "Apply recommendations");
+    go.onclick = () => { if (!confirm(`Answer ${recd.length} item(s) the recommended way?\n\n${summary}`)) return;
+      busy(go, async () => { const r = await api("/api/queue/apply-recommended", {});
+        if (r.failed && r.failed.length) toast(`${r.applied.length} answered, ${r.failed.length} couldn't be: ${r.failed[0].error}`);
+        setTimeout(queuePage, 500); }, "Done ✓"); };
+    applyCard = el("div", { class: "card", style: "margin-bottom:22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap" },
+      el("div", { style: "flex:1;min-width:220px" }, el("div", { style: "font-weight:600" }, `${recd.length} recommendation${recd.length > 1 ? "s" : ""} ready`),
+        el("p", { class: "note", style: "margin:2px 0 0" }, `The curator read each against your records: ${summary}. Each card says why — answer one by one, or all at once.`)), go);
+  }
+  const groups = Object.keys(QUEUE_KIND).map(k => [k, d.items.filter(i => i.kind === k)]).filter(([, xs]) => xs.length);
+  main.replaceChildren(intro, applyCard || "", ...groups.map(([k, xs]) => {
+    let bulk = null;
+    if (xs.length > 1 && (k === "quote" || k === "fix")) {
+      bulk = el("button", { class: "ghost" }, k === "quote" ? "Confirm all" : "Accept all");
+      bulk.onclick = () => { if (!confirm(`${bulk.textContent} ${xs.length}?`)) return; busy(bulk, async () => {
+        for (const it of xs) await api("/api/queue/act", { kind: it.kind, id: it.id, action: k === "quote" ? "confirm" : "accept" });
+        setTimeout(queuePage, 500); }, "Done ✓"); };
+    }
+    return el("section", { style: "margin-bottom:22px" },
+      el("div", { style: "display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 4px" },
+        el("h3", { style: "margin:0;font-size:15px" }, `${QUEUE_KIND[k][0]} · ${xs.length}`), bulk),
+      el("p", { class: "note", style: "margin:0 0 10px" }, QUEUE_KIND[k][1]), ...xs.map(card));
+  }));
+}
+
+// ── Health ──────────────────────────────────────────────────────────────────────────────────────────
+async function healthPage() {
+  const h = await api("/api/health");
+  const stat = (v, k) => el("div", { class: "stat" }, el("div", { class: "v" }, typeof v === "number" ? v.toLocaleString() : String(v)), el("div", { class: "k" }, k));
+  const kv = o => el("div", { class: "table-card" }, el("table", { class: "kv" }, el("tbody", {}, ...Object.entries(o).map(([k, v]) =>
+    el("tr", {}, el("th", {}, k.replace(/_/g, " ")), el("td", {}, typeof v === "object" ? JSON.stringify(v) : String(v)))))));
+  const e = h.embeddings || {};
+  $("#main").replaceChildren(head("Health", `Combmind ${h.version}`),
+    el("div", { class: "stat-grid" }, stat(h.records.live, "live records"), stat(h.records.open_loose_ends, "open loose ends"), stat(h.records.proposed, "waiting for you"),
+       stat(e.embedded ?? "off", "meaning-search vectors"), stat(e.pending ?? "—", "waiting to embed"), stat(h.index.files, "docs indexed")),
+    jobsCard(h.jobs || {}), gardenCard(h.garden || {}),
+    el("h3", { style: "margin:18px 0 10px;font-size:15px" }, "Details"), kv({ ...h.records, ...Object.fromEntries(Object.entries(e).map(([k, v]) => ["embeddings " + k, v])),
+       ...Object.fromEntries(Object.entries(h.index).map(([k, v]) => ["index " + k, v])), ...h.settings }));
+}
+
+const JOB_TEXT = { collect: "Conversations on this machine → the archive", mirror: "Projects and agent memories on this machine → search",
+                   backup: "Nightly copies of records and settings (archive on Sundays)",
+                   curate: "The nightly curator (Settings → AI model)",
+                   garden: "Nightly housekeeping report (below) — changes nothing" };
+const GARDEN = { unverified_quotes: ["Quotes not found word for word", "the owner's words in these records don't match what they actually wrote — usually tidied wording"],
+                 stale_loose_ends: ["Open items untouched 30+ days", "still wanted, done, or drop?"], duplicates: ["Possible duplicates", "same project and type, nearly the same title"],
+                 untagged: ["Facts and lessons missing a box tag", "they name a box from the inventory"], stale_states: ["Project states not updated in 30+ days", "where we are + next step is old"] };
+function gardenCard(g) {
+  if (!g.at) return el("div");
+  const sections = Object.entries(GARDEN).filter(([k]) => (g[k] || []).length).map(([k, [title, why]]) =>
+    el("details", { style: "margin-top:10px" }, el("summary", { style: "cursor:pointer;font-weight:550" }, `${title} · ${g[k].length}`),
+      el("p", { class: "note" }, why),
+      el("div", { class: "chips" }, ...g[k].slice(0, 60).map(x => el("span", { class: "pill", title: x.title || x.suggest || "" },
+        x.a ? `${x.a} ≈ ${x.b}` : `${x.id}${x.suggest ? " → " + x.suggest : ""}`)))));
+  const week = (g.history || []).slice(0, 7).reduce((n, h) => n + (h.fixed || 0), 0);
+  return el("div", {}, el("h3", { style: "margin:18px 0 10px;font-size:15px" }, "Housekeeping"),
+    el("div", { class: "card" }, el("p", { class: "note", style: "margin:0" }, `The gardener's last look (${fmt(g.at)}). Fixed by itself in the last 7 nights: ${week}. Anything that needs you is under Needs you.`),
+      ...(sections.length ? sections : [el("p", { class: "note" }, "All tidy.")])));
+}
+let jobsTimer = null, jobsRunning = [];
+async function refreshJobs() {
+  if (!location.hash.startsWith("#/health")) return;
+  const before = jobsRunning;
+  let jobs;
+  try {                                            // quiet: no error toasts while the brain restarts — just try again
+    const r = await fetch("/api/jobs");
+    if (r.status === 401) { location.href = "/login?next=" + encodeURIComponent("/console" + location.hash); return; }
+    if (!r.ok) throw new Error(r.status);
+    jobs = await r.json();
+  } catch (e) { jobsTimer = setTimeout(refreshJobs, 15000); return; }
+  if (before.some(n => !(jobs[n] || {}).running_since)) return healthPage().catch(() => {});   // one finished: its results (e.g. Housekeeping) changed
+  const card = document.getElementById("jobs-card");
+  if (card) card.replaceWith(jobsCard(jobs));
+}
+function jobsCard(jobs) {
+  const rows = Object.entries(jobs).map(([name, j]) => {
+    const run = j.running_since, p = j.progress;
+    const state = !j.enabled ? el("span", { class: "pill" }, "off") : run ? el("span", { class: "pill proposed" }, "running")
+                : !j.last_run ? el("span", { class: "pill" }, "waiting")
+                : j.ok ? el("span", { class: "pill active" }, "ok") : el("span", { class: "pill proposed" }, "failed");
+    // v0.24.12: Run now starts the job and returns; a running job shows since when (+ the curator's live tokens)
+    const live = run ? `Running since ${fmt(run)}` + (p ? ` · ${p.phase} · ${(p.input_tokens || 0).toLocaleString()} of ${(p.budget || 0).toLocaleString()} tokens in · ${p.calls || 0} calls` : "") : "";
+    const b = el("button", { class: "ghost", disabled: !j.enabled || !!run }, run ? "Running…" : "Run now");
+    b.onclick = () => busy(b, async () => { await api(`/api/jobs/${name}/run`, {}); setTimeout(refreshJobs, 700); }, "Started ✓");
+    let stopBtn = null;
+    if (run && name === "curate") {                // graceful: the request in flight finishes, what was read is saved
+      stopBtn = el("button", { class: "ghost", style: "margin-right:6px", title: "Stops after the current request; what it read so far is kept" }, "Stop");
+      stopBtn.onclick = () => busy(stopBtn, async () => { await api(`/api/jobs/${name}/stop`, {}); setTimeout(refreshJobs, 700); }, "Stopping…");
+    }
+    return el("tr", {}, el("td", {}, el("div", { style: "font-weight:550" }, name), el("div", { class: "mute", style: "font-size:12.5px" }, JOB_TEXT[name] || "")),
+      el("td", { "data-label": "Status" }, state), el("td", { class: "mute", style: "white-space:nowrap", "data-label": "Last run" }, j.last_run ? fmt(j.last_run) : "—"),
+      el("td", { class: "mute", "data-label": run ? "Now" : "Result" }, !j.enabled ? "its folder isn't mounted" : run ? el("div", {}, el("div", { style: "font-weight:550" }, live), el("div", {}, j.result ? `Last: ${j.result}` : "")) : (j.result || "")),
+      el("td", { style: "text-align:right;white-space:nowrap;padding-top:8px" }, ...(stopBtn ? [stopBtn, b] : [b])));
+  });
+  // v0.24.13: while anything runs, re-read ONLY the jobs (/api/jobs, ~2 KB) every 5 s and redraw only this table — the rest
+  // of the page (open sections, scroll) stays put. Stops when you leave Health or nothing runs.
+  clearTimeout(jobsTimer);
+  const running = Object.keys(jobs).filter(n => jobs[n].running_since);
+  if (running.length) jobsTimer = setTimeout(refreshJobs, 5000);
+  jobsRunning = running;
+  return el("div", { id: "jobs-card" }, el("h3", { style: "margin:18px 0 10px;font-size:15px" }, "Jobs"),
+    el("div", { class: "table-card" }, el("table", { class: "stack" }, el("thead", {}, el("tr", {}, el("th", {}, "Job"), el("th", {}, "Status"), el("th", {}, "Last run"), el("th", {}, "Result"), el("th", {}, ""))),
+      el("tbody", {}, ...rows))));
+}
+
+// ── Connections (v0.17.0): who can reach the brain — each with its own key ───────────────────────────────
+const SCOPE_TEXT = { read: "Read", write: "Write records", collect: "Send conversations & projects", jobs: "Run jobs", admin: "Run Combmind (admin)" };
+const SCOPE_NOTE = "Run jobs lets it start and stop Combmind's jobs — a curator run spends your AI budget, and it still needs your own words each time. Admin can also revoke other connections.";
+const KIND_TEXT = { harness: "Harness", collector: "Collector", agent: "Agent", cli: "Command line" };
+let connTimer = null;
+async function connectionsPage() {
+  const d = await api("/api/connections");
+  const ask = `Connect this machine to my Combmind memory — read ${d.agents_md} and follow it.`;
+  const copy = el("button", { class: "icon-btn", title: "Copy" }, svg(ICON.copy));
+  copy.onclick = async () => { await navigator.clipboard.writeText(ask); toast("Copied — paste it to the agent on that machine"); };
+  const cards = [el("div", { class: "card" }, el("h3", {}, "Connect something new"),
+    el("p", { class: "note" }, "A laptop, a server, another harness: ask the AI agent there to do it. It will show a short code, and a request appears here for you to approve. Keys never pass through chat."),
+    el("div", { class: "copyline" }, el("span", {}, ask), copy))];
+  if (d.pending.length) cards.push(el("h3", { style: "margin:22px 0 10px;font-size:15px" }, `Waiting for you (${d.pending.length})`),
+    ...d.pending.map(p => pairCard(p, d.scopes)));
+  if ((d.awaiting || []).length) cards.push(...d.awaiting.map(a => el("div", { class: "card", style: "padding:14px 22px" },
+    el("p", { class: "note", style: "margin:0" }, el("b", {}, `${a.name} approved`),
+      ` — waiting for it to pick up its key (it checks every few seconds). If it never does, the request expires at ${new Date(a.expires * 1000).toLocaleTimeString()} and nothing is created.`))));
+  const rows = d.connections.map(c => {
+    const actions = [];                // v0.26.0: inline, like the Jobs table (two buttons no longer stack)
+    if (!c.legacy) {
+      const ed = el("button", { class: "ghost" }, "Change access");
+      ed.onclick = () => accessEditor(ed.closest("tr"), c, d.scopes);
+      actions.push(ed);
+      const rv = el("button", { class: "danger", style: "margin-left:8px" }, "Revoke");
+      rv.onclick = () => { if (!confirm(`Revoke ${c.name}? Its key stops working immediately.`)) return;
+        busy(rv, async () => { await api(`/api/connections/${c.id}/revoke`, {}); setTimeout(connectionsPage, 700); }, "Revoked ✓"); };
+      actions.push(rv);
+    }
+    return el("tr", {}, el("td", { class: "name", "data-label": "Name" }, el("b", {}, c.name), c.note ? el("div", { class: "sub" }, c.note) : null),
+      el("td", { class: "mute", "data-label": "Kind" }, KIND_TEXT[c.kind] || c.kind),
+      el("td", { "data-label": "Access" }, el("div", { class: "chips" }, ...c.scopes.map(s => el("span", { class: "pill" + (s === "admin" || s === "jobs" ? " proposed" : "") }, SCOPE_TEXT[s] || s)))),
+      el("td", { class: "mute", style: "white-space:nowrap", "data-label": "Last used" }, c.last_used ? new Date(c.last_used * 1000).toLocaleString() : (c.legacy ? "—" : "never"),
+        c.last_ip ? el("div", { class: "sub" }, c.last_ip) : null),
+      el("td", { class: "mute", style: "white-space:nowrap", "data-label": "Key" }, c.hint && !c.legacy ? "…" + c.hint : (c.hint || "")),
+      el("td", { style: "text-align:right;white-space:nowrap" }, ...actions));
+  });
+  cards.push(el("h3", { style: "margin:22px 0 10px;font-size:15px" }, "Connected"),
+    rows.length ? el("div", { class: "table-card" }, el("table", { class: "stack" }, el("thead", {}, el("tr", {}, ...["Name", "Kind", "Access", "Last used", "Key", ""].map(h => el("th", {}, h)))), el("tbody", {}, ...rows)))
+                : empty("Nothing connected yet."));
+  if (d.audit.length) cards.push(el("h3", { style: "margin:22px 0 10px;font-size:15px" }, "Recent changes"),
+    el("div", { class: "table-card" }, el("table", { class: "kv" }, el("tbody", {}, ...d.audit.map(a =>
+      el("tr", {}, el("th", { style: "white-space:nowrap" }, new Date(a.ts * 1000).toLocaleString()), el("td", {}, `${a.action} · ${a.detail}`, el("span", { class: "faint" }, a.who ? `  — ${a.who}` : ""))))))));
+  $("#main").replaceChildren(head("Connections", "Everything that can reach your Combmind — each harness, machine and agent has its own key. Revoke one and it stops working at once."), ...cards);
+  clearTimeout(connTimer);           // new requests show up on their own while this page is open
+  connTimer = setTimeout(() => { if (location.hash.startsWith("#/connections") && !document.querySelector(".pair input:focus, .access-edit")) connectionsPage().catch(() => {}); }, d.pending.length || (d.awaiting || []).length ? 4000 : 10000);
+}
+// v0.26.0: change an existing connection's access (docs/ui-brand.md → Access)
+function accessEditor(row, c, scopes) {
+  const open = row.nextElementSibling;
+  if (open && open.classList.contains("access-edit")) { open.remove(); return; }
+  const boxes = scopes.map(s => { const b = el("input", { type: "checkbox", class: "toggle", checked: c.scopes.includes(s) });
+    b.dataset.s = s; return el("label", { class: s === "admin" ? "risky" : "" }, b, SCOPE_TEXT[s] || s); });
+  const chosen = () => boxes.map(l => l.querySelector("input")).filter(b => b.checked).map(b => b.dataset.s);
+  const save = el("button", {}, "Save access"), cancel = el("button", { class: "ghost" }, "Cancel");
+  const tr = el("tr", { class: "access-edit" }, el("td", { colspan: "6" },
+    el("div", { class: "scopes" }, ...boxes), el("p", { class: "note" }, SCOPE_NOTE), el("div", { class: "actions" }, save, cancel)));
+  cancel.onclick = () => tr.remove();
+  save.onclick = () => { if (chosen().includes("admin") && !c.scopes.includes("admin") && !confirm(`Give ${c.name} admin? It could revoke other connections and run Combmind's jobs.`)) return;
+    busy(save, async () => { await api(`/api/connections/${c.id}/scopes`, { scopes: chosen() }); setTimeout(connectionsPage, 700); }, "Saved ✓"); };
+  row.after(tr);
+}
+function pairCard(p, scopes) {
+  const boxes = scopes.map(s => { const b = el("input", { type: "checkbox", class: "toggle", checked: p.scopes.includes(s) && s !== "admin" });
+    b.dataset.s = s; return el("label", { class: s === "admin" ? "risky" : "" }, b, SCOPE_TEXT[s]); });
+  const ok = el("button", {}, "Approve"), no = el("button", { class: "ghost" }, "Deny");
+  const chosen = () => boxes.map(l => l.querySelector("input")).filter(b => b.checked).map(b => b.dataset.s);
+  ok.onclick = () => { if (chosen().includes("admin") && !confirm(`Give ${p.name} admin? It could revoke other connections and run Combmind's jobs.`)) return;
+    busy(ok, async () => { await api(`/api/connections/pair/${encodeURIComponent(p.code)}`, { approve: true, scopes: chosen() }); setTimeout(connectionsPage, 700); }, "Approved ✓"); };
+  no.onclick = () => busy(no, async () => { await api(`/api/connections/pair/${encodeURIComponent(p.code)}`, { approve: false }); setTimeout(connectionsPage, 700); }, "Denied");
+  return el("div", { class: "card pair" }, el("div", { class: "code", title: "Check this matches the code on that machine" }, p.code),
+    el("div", { class: "pair-who" }, el("h3", {}, p.name, el("span", { class: "pill", style: "margin-left:8px" }, KIND_TEXT[p.kind] || p.kind)),
+      el("p", { class: "note" }, `from ${p.ip || "unknown address"} · ${p.agent || "unknown client"}`, p.replaces ? el("b", {}, " · replaces the existing connection with this name") : null),
+      el("p", { class: "note" }, "Only approve if this code matches the one shown on that machine. Asked for: " + p.scopes.map(s => SCOPE_TEXT[s] || s).join(", ") + "."),
+      el("div", { class: "scopes" }, ...boxes), el("div", { class: "actions" }, ok, no)));
+}
+
+// ── router ──────────────────────────────────────────────────────────────────────────────────────────
+// v0.24.14 phones: the console opens on the page; the menu button shows the sidebar full-screen, picking a page closes it
+const showPage = () => { document.documentElement.style.setProperty("--content-display", "block"); document.documentElement.style.setProperty("--side-display", "none"); };
+const showMenu = () => { document.documentElement.style.setProperty("--content-display", "none"); document.documentElement.style.setProperty("--side-display", "flex"); };
+$("#menu-btn").append(svg('<path d="M4 6h16M4 12h16M4 18h16"/>'));
+$("#menu-btn").onclick = showMenu;
+document.querySelectorAll("#nav a[data-r]").forEach(a => a.addEventListener("click", showPage));
+showPage();
+async function route() {
+  const [r, query] = (location.hash.replace(/^#\//, "") || "records").split("?");
+  document.querySelectorAll("#nav a[data-r]").forEach(a => a.classList.toggle("on", a.dataset.r === r));
+  showPage();
+  const navA = document.querySelector(`#nav a[data-r="${r}"]`) || document.querySelector('#nav a[data-r="records"]');
+  $("#mobile-title").textContent = navA ? (navA.firstChild && navA.childNodes[1] ? navA.childNodes[1].textContent : navA.textContent).trim() : "Combmind";
+  refreshQueueCount();
+  const pages = { records: () => records(), preferences: () => records("preference"), projects: projectsPage, inventory: inventoryPage,
+                  connections: connectionsPage, settings: settingsPage, health: healthPage, queue: queuePage };
+  try {
+    const ctl = await (pages[r] || pages.records)();
+    if (ctl && query) { for (const [k, v] of new URLSearchParams(query)) if (ctl[k]) ctl[k].value = v; ctl.load(true); }
+  } catch (e) { if (e.message !== "signed out") console.error(e); }
+  $(".content").scrollTop = 0;
+}
+window.onhashchange = route;
+(async () => { ME = await api("/api/me"); $("#me").textContent = ME.username; $("#avatar").textContent = (ME.username || "?").slice(0, 1).toUpperCase(); route(); })();
+</script>
+</body>
+</html>

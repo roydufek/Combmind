@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64 256x256">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Combmind"><meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c1c1f" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/ui.css">
+<style>
+  .side-tools { padding: 4px 12px 10px; display: flex; flex-direction: column; gap: 8px }
+  .side-tools .row { display: flex; gap: 8px; align-items: center } .side-tools select { flex: 1; min-width: 0; padding-top: 6px; padding-bottom: 6px; font-size: 13px }
+  .side-scroll { flex: 1; overflow: auto; min-height: 0 }
+  .filter { position: relative } .filter input { width: 100%; padding: 6px 30px 6px 10px; font-size: 13px; background: transparent }
+  .filter #back { position: absolute; right: 4px; top: 50%; transform: translateY(-50%) }
+  #box { max-width: 800px; margin: 0 auto; padding: 18px 28px 120px }
+  .msg { margin: 20px 0; position: relative }
+  .msg .who { display: flex; gap: 10px; align-items: center; font-size: 11.5px; color: var(--faint); padding: 0; margin-bottom: 4px }
+  .msg .who .name { font-weight: 600; color: var(--mute) } .msg .who a { color: var(--faint); text-decoration: none; opacity: 0; transition: opacity .15s }
+  .msg:hover .who a { opacity: 1 } .msg .who a:hover { color: var(--acc) }
+  .msg.user { display: flex; flex-direction: column; align-items: flex-end }
+  .msg.user .body { background: var(--bubble); padding: 10px 15px; border-radius: 18px 18px 5px 18px; max-width: 85% }
+  .msg.assistant .body { padding: 0 2px }
+  .msg.summary { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: var(--r); padding: 12px 16px; color: var(--mute); font-size: 13.5px }
+  .msg.summary .who .name { color: var(--acc) }
+  .msg.tool { margin: 0; padding: 3px 12px; font: 12px/1.5 var(--mono); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .msg.tool.err { color: var(--err) }
+  .msg.target { border-radius: var(--r); box-shadow: 0 0 0 2px var(--acc), 0 0 0 7px var(--acc-soft) }
+  .msg.user.target { box-shadow: none } .msg.user.target .body { box-shadow: 0 0 0 2px var(--acc) }
+  details.agent { margin: 10px 0 }
+  details.agent > summary { list-style: none; display: inline-flex; align-items: center; gap: 7px; max-width: 100%; cursor: pointer; font-size: 12.5px; color: var(--mute);
+    background: var(--hover); border-radius: 20px; padding: 4px 12px 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s, color .15s }
+  details.agent > summary span { overflow: hidden; text-overflow: ellipsis }
+  details.agent > summary::-webkit-details-marker { display: none } details.agent > summary:hover { color: var(--text); background: var(--active) }
+  details.agent > summary .icon { width: 14px; height: 14px } details.agent > summary .chev { transition: transform .15s } details.agent[open] > summary .chev { transform: rotate(90deg) }
+  details.agent[open] > summary { margin-bottom: 6px } details.agent[open] { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 6px 10px }
+  .body { overflow-wrap: anywhere } .body p { margin: 0 0 10px } .body p:last-child { margin-bottom: 0 }
+  .body h3, .body h4, .body h5, .body h6 { margin: 18px 0 8px; line-height: 1.3; letter-spacing: -.01em } .body h3 { font-size: 1.2em } .body h4 { font-size: 1.08em } .body h5, .body h6 { font-size: 1em }
+  .body ul, .body ol { margin: 6px 0 10px; padding-left: 24px } .body li { margin: 3px 0 } .body a { color: var(--acc) } .body hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0 }
+  .body blockquote { margin: 8px 0; padding: 2px 14px; border-left: 3px solid var(--line2); color: var(--mute) }
+  .body .tw { overflow: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: 10px }
+  .body table { font-size: 13px } .body th, .body td { padding: 7px 11px; border-bottom: 1px solid var(--line) } .body th { background: var(--hover); color: var(--text) }
+  .body pre { background: var(--code); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow: auto; white-space: pre; font: 12.5px/1.55 var(--mono); margin: 8px 0 }
+  figure { margin: 6px 0 } figure img { max-height: 240px; max-width: 100%; border-radius: 10px; border: 1px solid var(--line); cursor: zoom-in }
+  figcaption { font-size: 12.5px; color: var(--mute); max-width: 680px; margin-top: 4px }
+  .sentinel { height: 1px }
+  .welcome { min-height: 70vh } .welcome img { width: 54px; height: 54px; border-radius: 14px; box-shadow: var(--shadow); margin-bottom: 10px }
+  .welcome h2 { color: var(--text); font-size: 20px; margin: 0; letter-spacing: -.02em }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><img src="/favicon.svg" alt=""><div>Combmind<div class="sub">conversations</div></div></div>
+    <div class="side-tools">
+      <div class="search"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" placeholder="Search every conversation"></div>
+      <div class="row"><select id="project"><option value="">All projects</option></select>
+        <label class="switch" title="include private projects"><input type="checkbox" class="toggle" id="priv"> Private</label></div>
+      <div class="seg" id="tabs"><button class="tab on" data-cat="main">Main<span class="n"></span></button><button class="tab" data-cat="side">Side<span class="n"></span></button><button class="tab" data-cat="scheduled">Scheduled<span class="n"></span></button></div>
+      <div class="filter"><input id="filter" placeholder="Filter threads by title"><button id="back" class="icon-btn" hidden title="back to the thread list">✕</button></div>
+    </div>
+    <div class="side-scroll"><div class="list" id="list"></div><div class="more" id="listmore" hidden>Load more</div></div>
+    <div class="side-foot"><nav class="nav">
+      <a href="/console#/records"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Console</a>
+      <a href="/logout"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>Sign out</a>
+    </nav></div>
+  </aside>
+  <section class="content" id="pane"><div class="empty welcome"><div><img src="/favicon.svg" alt=""><h2>Every conversation, searchable</h2>
+    <p>Pick a thread on the left, or search by words or meaning.</p></div></div></section>
+</div>
+<script>
+const OWNER = {{OWNER_JSON}};
+const $ = s => document.querySelector(s), el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const api = async (p, params) => { const r = await fetch(p + "?" + new URLSearchParams(Object.entries(params || {}).filter(([k, v]) => v !== null && v !== undefined && v !== "")));
+  if (r.status === 401) { location.href = "/login?next=" + encodeURIComponent(location.pathname + location.hash); throw new Error("signed out"); }
+  return r.json(); };
+const priv = () => $("#priv").checked ? "1" : "";
+let cat = "main", cursor = null, cur = null, minSeq = null, maxSeq = null, total = 0, busy = false, highlight = "";
+const fmtDate = s => (s || "").replace("T", " ").slice(0, 16);
+// small inline icons (the paths are static strings in this file, never data)
+const svg = (paths, cls) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24");
+  s.setAttribute("class", cls || "icon"); s.innerHTML = paths; return s; };
+
+// ── markdown → DOM (owner 12-08: "nicely formatted like it showed in chat"). Built from elements + textContent ONLY — never
+//    innerHTML — so nothing in the archive can inject markup. Covers what chat output uses: headings, bold/italic, inline code,
+//    fenced code, lists (nested), tables, quotes, rules, http(s) links. ──
+const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+?\*\*)|(\[[^\]\n]+\]\(https?:\/\/[^)\s]+\))|(\*[^*\s\n][^*\n]*?\*)|((?<![A-Za-z0-9])_[^_\s\n][^_\n]*?_(?![A-Za-z0-9]))/g;
+function inline(parent, text, hl) {
+  let last = 0;
+  for (const m of text.matchAll(INLINE)) {
+    if (m.index > last) appendHl(parent, text.slice(last, m.index), hl);
+    const t = m[0];
+    if (m[1]) parent.append(el("code", null, t.slice(1, -1)));
+    else if (m[2]) { const b = el("strong"); inline(b, t.slice(2, -2), hl); parent.append(b); }
+    else if (m[3]) { const mm = t.match(/^\[([^\]]+)\]\((.+)\)$/); const a = el("a"); a.href = mm[2]; a.target = "_blank"; a.rel = "noopener noreferrer"; inline(a, mm[1], hl); parent.append(a); }
+    else { const i = el("em"); inline(i, t.slice(1, -1), hl); parent.append(i); }
+    last = m.index + t.length;
+  }
+  if (last < text.length) appendHl(parent, text.slice(last), hl);
+}
+const cells = row => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+function renderText(parent, text, hl) {
+  const lines = text.replace(/\r/g, "").split("\n"); let i = 0;
+  const isTableSep = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(l || "");
+  const listRe = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    const fence = l.match(/^\s*(```|~~~)/);
+    if (fence) {                                                    // fenced code
+      const body = []; i++;
+      while (i < lines.length && !lines[i].trim().startsWith(fence[1])) body.push(lines[i++]);
+      i++; const pre = el("pre"); pre.textContent = body.join("\n"); parent.append(pre); continue;
+    }
+    const h = l.match(/^\s{0,3}(#{1,6})\s+(.*)$/);
+    if (h) { const n = el("h" + Math.min(6, h[1].length + 2)); inline(n, h[2].replace(/\s#+\s*$/, ""), hl); parent.append(n); i++; continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { parent.append(el("hr")); i++; continue; }
+    if (l.includes("|") && isTableSep(lines[i + 1])) {             // table
+      const tbl = el("table"), head = el("tr"); cells(l).forEach(c => { const th = el("th"); inline(th, c, hl); head.append(th); });
+      tbl.append(head); i += 2;
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+        const tr = el("tr"); cells(lines[i]).forEach(c => { const td = el("td"); inline(td, c, hl); tr.append(td); }); tbl.append(tr); i++;
+      }
+      const wrap = el("div", "tw"); wrap.append(tbl); parent.append(wrap); continue;
+    }
+    if (/^\s*>/.test(l)) {                                         // quote
+      const body = []; while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ""));
+      const q = el("blockquote"); renderText(q, body.join("\n"), hl); parent.append(q); continue;
+    }
+    if (listRe.test(l)) {                                          // lists, nested by indent
+      const stack = [];
+      while (i < lines.length && (listRe.test(lines[i]) || (/^\s{2,}\S/.test(lines[i]) && stack.length))) {
+        const m = lines[i].match(listRe);
+        if (!m) { const li = stack[stack.length - 1].list.lastElementChild; li && (li.append(document.createTextNode(" ")), inline(li, lines[i].trim(), hl)); i++; continue; }
+        const ind = m[1].replace(/\t/g, "  ").length, ordered = /\d/.test(m[2]);
+        while (stack.length && ind < stack[stack.length - 1].ind) stack.pop();
+        if (stack.length && ind === stack[stack.length - 1].ind && ordered !== stack[stack.length - 1].ordered) stack.pop();  // bullets → numbers = a new list
+        if (!stack.length || ind > stack[stack.length - 1].ind) {
+          const list = el(ordered ? "ol" : "ul");
+          if (ordered && parseInt(m[2]) > 1) list.start = parseInt(m[2]);
+          (stack.length ? (stack[stack.length - 1].list.lastElementChild || stack[stack.length - 1].list) : parent).append(list);
+          stack.push({ ind, list, ordered });
+        }
+        const li = el("li"); inline(li, m[3], hl); stack[stack.length - 1].list.append(li); i++;
+      }
+      continue;
+    }
+    const para = [];                                               // paragraph (single newlines kept as line breaks)
+    while (i < lines.length && lines[i].trim() && !/^\s*(```|~~~|#{1,6}\s|>)/.test(lines[i]) && !listRe.test(lines[i])
+           && !(lines[i].includes("|") && isTableSep(lines[i + 1]))) para.push(lines[i++]);
+    if (!para.length) para.push(lines[i++]);                       // never stall: an odd line becomes its own paragraph
+    const p = el("p"); para.forEach((t, k) => { if (k) p.append(el("br")); inline(p, t, hl); }); parent.append(p);
+  }
+}
+function appendHl(parent, s, hl) {
+  if (!hl) { parent.append(document.createTextNode(s)); return; }
+  const words = hl.toLowerCase().split(/\s+/).filter(w => w.length > 2).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!words.length) { parent.append(document.createTextNode(s)); return; }
+  const re = new RegExp("(" + words.join("|") + ")", "ig");
+  s.split(re).forEach((p, i) => parent.append(i % 2 ? el("mark", null, p) : document.createTextNode(p)));
+}
+function msgNode(m) {
+  const tool = m.role === "tool" && m.kind !== "image";
+  const d = el("div", "msg " + (m.kind === "summary" ? "summary" : tool ? "tool" + (m.error ? " err" : "") : m.kind === "relay" ? "assistant" : m.role));
+  d.dataset.seq = m.seq; d.id = "m" + m.seq;
+  if (tool) { d.textContent = m.text; d.title = m.text; return d; }
+  const who = el("div", "who"); who.append(el("span", "name", m.kind === "summary" ? "Compaction summary" : m.kind === "relay" ? "Another agent (relayed)" : m.role === "user" ? OWNER : m.role === "assistant" ? "Assistant" : "Tool"));
+  who.append(el("span", null, fmtDate(m.ts)));
+  const a = el("a", null, "#" + m.seq); a.href = permalink(m.seq); a.title = "link to this message";
+  a.onclick = e => { e.preventDefault(); history.replaceState(null, "", a.href); navigator.clipboard && navigator.clipboard.writeText(location.href); };
+  who.append(a); d.append(who);
+  if (m.kind === "image") {
+    const f = el("figure"), img = el("img"); img.loading = "lazy"; img.src = "/img/" + m.image; img.alt = m.image_description || "screenshot";
+    img.onclick = () => window.open(img.src, "_blank"); f.append(img);
+    if (m.image_description) f.append(el("figcaption", null, m.image_description)); d.append(f); return d;
+  }
+  const b = el("div", "body"); renderText(b, m.text || "", highlight); d.append(b); return d;
+}
+const permalink = seq => "/t/" + encodeURIComponent(cur) + "#m" + seq;
+
+// Agent work (tool calls, results, tool screenshots) collapses into one "⚙ N agent actions" line per run (12-08).
+const isAgent = m => m.role === "tool";
+function tag(node, first, last) { node.dataset.first = first; node.dataset.last = last; return node; }
+function renderBatch(rows) {
+  const frag = document.createDocumentFragment(); let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    const d = el("details", "agent"), s = el("summary");
+    const firstCall = run.find(m => m.kind === "tool_call");
+    s.append(svg('<path d="m9 18 6-6-6-6"/>', "icon chev"),
+             el("span", null, `${run.length} agent action${run.length > 1 ? "s" : ""}` + (firstCall ? ` · ${firstCall.text.replace(/^→\s*/, "")}` : "")));
+    d.append(s); run.forEach(m => d.append(msgNode(m)));
+    frag.append(tag(d, run[0].seq, run[run.length - 1].seq)); run = [];
+  };
+  rows.forEach(m => { if (isAgent(m)) run.push(m); else { flush(); frag.append(tag(msgNode(m), m.seq, m.seq)); } });
+  flush(); return frag;
+}
+function reveal(node) { for (let p = node.parentElement; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true; }
+
+// ── thread list (keyset by `before`) ──
+async function loadList(reset) {
+  if (reset) { cursor = null; $("#list").textContent = ""; }
+  if (reset) loadCounts();
+  const rows = await api("/api/threads", { q: $("#filter").value, project: $("#project").value, before: cursor, private: priv(), category: cat });
+  if (reset && !rows.length) $("#list").append(el("div", "empty", "Nothing here yet."));
+  rows.forEach(t => {
+    const it = el("div", "item"); it.dataset.id = t.id;
+    it.append(el("div", "t", t.title || "(untitled)"), el("div", "m", `${t.project} · ${fmtDate(t.ended).slice(0, 10)} · ${t.n.toLocaleString()} msgs${t.task ? " · " + t.task : ""}`));
+    it.onclick = () => openThread(t.id, null, ""); $("#list").append(it);
+  });
+  const last = rows[rows.length - 1]; cursor = last ? last.ended + "|" + last.id : null;
+  $("#listmore").hidden = rows.length < 60;
+}
+// ── tabs (12-09): Main = the per-project thread · Side chats = the rest the owner started · Scheduled = scheduled-task runs ──
+async function loadCounts() {
+  const n = await api("/api/counts", { q: $("#filter").value, project: $("#project").value, private: priv() });
+  document.querySelectorAll(".tab").forEach(b => { b.querySelector(".n").textContent = (n[b.dataset.cat] ?? 0).toLocaleString(); });
+}
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  cat = b.dataset.cat; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
+  $("#q").value = ""; $("#back").hidden = true; loadList(true);
+});
+async function runSearch() {
+  const q = $("#q").value.trim(); if (!q) { $("#back").hidden = true; return loadList(true); }
+  const rows = await api("/api/search", { q, project: $("#project").value, private: priv() });
+  $("#list").textContent = ""; $("#listmore").hidden = true; $("#back").hidden = false;
+  if (!rows.length) $("#list").append(el("div", "empty", "No matches — try other words."));
+  rows.forEach(h => {
+    const it = el("div", "item"); it.append(el("div", "t", h.thread_title || h.thread), el("div", "m", `${h.project} · ${h.date} · ${h.role} #${h.seq}`));
+    const s = el("div", "s"); appendHl(s, (h.snippet || "").replace(/[\[\]]/g, ""), q); it.append(s);
+    it.onclick = () => openThread(h.thread, h.seq, q); $("#list").append(it);
+  });
+}
+
+// ── a thread: window around an anchor, load more at either end, keep the DOM bounded ──
+async function openThread(id, seq, hl) {
+  cur = id; highlight = hl || ""; document.documentElement.style.setProperty("--content-display", "block"); document.documentElement.style.setProperty("--side-display", "none");
+  document.querySelectorAll(".item.on").forEach(x => x.classList.remove("on"));
+  const meta = await api("/api/thread/" + encodeURIComponent(id)); total = meta.n || 0;
+  const pane = $("#pane"); pane.textContent = "";
+  const t = el("div", "topbar"); t.id = "title"; const back = el("button", "icon-btn mobile-only"); back.append(svg('<path d="M15 18l-6-6 6-6"/>')); back.title = "back to the thread list";
+  back.onclick = () => { document.documentElement.style.setProperty("--content-display", "none"); document.documentElement.style.setProperty("--side-display", "flex"); };
+  const tt = el("div"); tt.style.minWidth = "0";
+  tt.append(el("h1", null, meta.title || id), el("div", "meta", `${meta.project} · ${meta.source}${meta.kind === "subagent" ? " subagent" : ""} · ${fmtDate(meta.started)} → ${fmtDate(meta.ended)} · ${total.toLocaleString()} messages`));
+  t.append(back, tt);
+  const top = el("div", "sentinel"); top.id = "top"; const box = el("div"); box.id = "box"; const bot = el("div", "sentinel"); bot.id = "bot";
+  pane.append(t, top, box, bot);
+  const start = seq || Math.max(1, total - 60);
+  const rows = await api("/api/messages", { thread: id, around: start, limit: 100 });
+  box.append(renderBatch(rows));
+  minSeq = rows.length ? rows[0].seq : null; maxSeq = rows.length ? rows[rows.length - 1].seq : null;
+  history.replaceState(null, "", "/t/" + encodeURIComponent(id) + (seq ? "#m" + seq : ""));
+  const target = seq ? document.getElementById("m" + seq) : box.lastElementChild;
+  if (target) { if (seq) { target.classList.add("target"); reveal(target); } target.scrollIntoView({ block: seq ? "center" : "end" }); }
+  observe();
+}
+async function more(dir) {
+  if (busy || !cur) return; busy = true;
+  const box = $("#box"), pane = $("#pane");
+  try {
+    if (dir < 0 && minSeq > 1) {
+      const rows = await api("/api/messages", { thread: cur, before: minSeq, limit: 80 });
+      const h0 = pane.scrollHeight;
+      box.prepend(renderBatch(rows)); if (rows.length) minSeq = rows[0].seq; pane.scrollTop += pane.scrollHeight - h0;
+      while (box.children.length > 400) { box.lastElementChild.remove(); maxSeq = +box.lastElementChild.dataset.last; }
+    } else if (dir > 0 && maxSeq < total) {
+      const rows = await api("/api/messages", { thread: cur, after: maxSeq, limit: 80 });
+      box.append(renderBatch(rows)); if (rows.length) maxSeq = rows[rows.length - 1].seq;
+      while (box.children.length > 400) { const h0 = pane.scrollHeight; box.firstElementChild.remove(); minSeq = +box.firstElementChild.dataset.first; pane.scrollTop -= h0 - pane.scrollHeight; }
+    }
+  } finally { busy = false; }
+}
+let io; function observe() {
+  if (io) io.disconnect();
+  io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && more(e.target.id === "top" ? -1 : 1)), { root: $("#pane"), rootMargin: "600px" });
+  io.observe($("#top")); io.observe($("#bot"));
+}
+
+// ── wiring ──
+(async () => {
+  const ps = await api("/api/projects", { private: priv() });
+  ps.forEach(p => { const o = el("option", null, `${p.project} (${p.threads})`); o.value = p.project; $("#project").append(o); });
+  await loadList(true);
+  const m = location.pathname.match(/^\/t\/(.+)$/); if (m) openThread(decodeURIComponent(m[1]), +(location.hash.match(/#m(\d+)/) || [])[1] || null, "");
+})();
+$("#q").addEventListener("keydown", e => e.key === "Enter" && runSearch());
+$("#back").onclick = () => { $("#q").value = ""; runSearch(); };
+let ft; $("#filter").addEventListener("input", () => { clearTimeout(ft); ft = setTimeout(() => loadList(true), 250); });
+$("#project").onchange = () => ($("#q").value.trim() ? runSearch() : loadList(true));
+$("#priv").onchange = async () => {
+  const sel = $("#project"); sel.length = 1;
+  (await api("/api/projects", { private: priv() })).forEach(p => { const o = el("option", null, `${p.project} (${p.threads})`); o.value = p.project; sel.append(o); });
+  $("#q").value.trim() ? runSearch() : loadList(true);
+};
+$("#listmore").onclick = () => loadList(false);
+</script>
+</body>
+</html>

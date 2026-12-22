@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brain"
+dynamic = ["version"]
+description = "Combmind: one self-hosted memory for every AI coding agent (Claude Code, Codex, T3 Code, any MCP client)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Roy Dufek" }]
+keywords = ["mcp", "model-context-protocol", "ai-agents", "agent-memory", "claude-code", "codex", "self-hosted", "rag",
+            "knowledge-base", "llm"]
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent",
+               "Topic :: Software Development", "Topic :: Scientific/Engineering :: Artificial Intelligence"]
+requires-python = ">=3.13"
+# mcp >= 2.3.0: every fix for GHSA-w4fh-qvv9-3v23 / -84m7-p3x7-pcfv / -fmmv-w9g8-j3gc (2.2.0) + current API (MCPServer)
+dependencies = ["mcp>=2.3.0,<3", "numpy>=2.2", "pyyaml>=6", "cryptography>=44", "python-multipart>=0.0.18"]
+
+[project.urls]
+Homepage = "https://github.com/roydufek/Combmind"
+Documentation = "https://github.com/roydufek/Combmind#readme"
+Issues = "https://github.com/roydufek/Combmind/issues"
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+brain-server = "brain.server:main"
+brain-connect = "brain.connect:main"    # pair a machine/harness (v0.17.0)
+brain-collect = "brain.collect:main"    # send a machine's conversations + projects (v0.17.0)
+
+[tool.setuptools.dynamic]
+version = { attr = "brain.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+brain = ["*.html", "*.svg", "*.ico", "*.png", "*.css", "*.woff2", "*.txt", "skills/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

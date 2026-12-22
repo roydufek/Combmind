@@ -1,0 +1,58 @@
+# Combmind — example compose for a NEW install (INSTALL.md walks an AI agent through filling this in with you).
+# Inside, everything is called `brain` (the container, the MCP server, the BRAIN_* settings).
+#
+# One container. Everything the brain needs runs inside it: the MCP server for your agents, the web console + chat viewer,
+# meaning search (CPU), the jobs that collect THIS machine's conversations and projects, nightly backups, the curator and the
+# gardener. Optional: an Ollama container (bottom) only if you want a local model for the curator / GPU embeddings.
+#
+#   1. mkdir -p ~/brain && cd ~/brain && cp <this file> compose.yaml
+#   2. printf 'BRAIN_SECRET_KEY=%s\n' "$(openssl rand -hex 32)" > .env && chmod 600 .env     (never print it, never commit it)
+#   3. mkdir -p data && docker compose up -d
+#   4. open the console (BRAIN_VIEWER_URL) → first-time setup asks for the code in ./data/setup-code.txt (read it yourself)
+name: brain
+services:
+  brain:
+    image: ghcr.io/roydufek/combmind:latest    # Intel/AMD (amd64) and ARM (arm64, e.g. Apple Silicon)
+    container_name: brain
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"           # YOUR user: it reads your agents' session files (they're private to you)
+    init: true
+    mem_limit: 4g
+    security_opt: [no-new-privileges:true]
+    environment:
+      - TZ=${TZ:-UTC}
+      - BRAIN_OWNER_NAME=${BRAIN_OWNER_NAME:-me}     # your first name — agents say "Ask <name>"
+      - BRAIN_SECRET_KEY=${BRAIN_SECRET_KEY}         # encrypts stored secrets (sign-in, ChatGPT session); lives in .env only
+      - BRAIN_VIEWER_URL=${BRAIN_VIEWER_URL:-http://localhost:8791}   # the address YOU open; also what agents connect to
+      - BRAIN_VIEWER_AUTH=builtin                    # the brain signs people in itself (password and/or your SSO)
+      - BRAIN_HOST=${BRAIN_HOST:-this-machine}       # this machine's name in the archive (lowercase, dashes)
+      - BRAIN_PROJECTS_PATH=${BRAIN_PROJECTS_PATH:-/home/me/projects}  # the REAL path of the projects folder mounted below
+      - BRAIN_EMBED_URL=builtin                      # meaning search on CPU inside the container; or http://ollama:11434/v1
+      # - BRAIN_EXCLUDE_PATHS=clinic/notes,acme/contracts   # folders (in the projects folder) that must NEVER be read
+      - BRAIN_EMBED_THREADS=2
+    ports:
+      # Pick ONE (INSTALL.md decides with you):
+      - "127.0.0.1:8791:8791"                        # a) this machine only (Docker Desktop / a laptop)
+      # - "100.x.y.z:8791:8791"                      # b) your Tailscale IP — your other machines reach it, nobody else
+      # - "192.168.1.20:8791:8791"                   # c) your LAN IP
+      # d) behind your reverse proxy: no port; join the proxy's network and route your domain to brain:8791
+      - "127.0.0.1:8790:8790"                        # agents on THIS machine can also use http://127.0.0.1:8790/mcp
+    volumes:
+      - ./data:/data                                 # everything the brain keeps (back this folder up)
+      # What it learns from on THIS machine (read-only; drop a line to skip a source):
+      - ${HOME}/.claude/projects:/src/claude:ro      # Claude Code conversations (+ its memories)
+      - ${HOME}/.codex/sessions:/src/codex:ro        # Codex conversations
+      - ${BRAIN_PROJECTS_PATH:-/home/me/projects}:/src/projects:ro   # your projects (instruction files, docs)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8790/healthz', timeout=4).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Optional — a local model (for the curator, or faster meaning search). Ollama manages its own updates; the brain only
+  # talks to it. With an NVIDIA GPU add `gpus: all` (needs the NVIDIA container toolkit); Intel/AMD: pass /dev/dri.
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: ollama
+  #   restart: unless-stopped
+  #   volumes: [./ollama:/root/.ollama]
