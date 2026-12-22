@@ -831,7 +831,9 @@ Kinds and default access ({owner} may grant more or less): harness/agent = read 
   settings reading the key from the file (e.g. an env var the harness expands, or the harness's own secret store).
   Then call `brief(<project>)` at the start of every session — the server's instructions explain the rest.
 - **Collector (a machine whose conversations and projects the brain should learn from):** run
-  `brain-collect --credentials <file>` every 10 minutes with the OS scheduler (launchd / Task Scheduler / systemd timer).
+  `brain-collect --credentials <file> --projects <projects folder>` every 10 minutes with the OS scheduler (launchd / Task
+  Scheduler / systemd timer). Nothing to install: `uvx --from git+https://github.com/roydufek/Combmind brain-collect …`
+  (and the same for `brain-connect`).
   It sends only what changed: Claude Code + Codex sessions, project instruction files and docs, Claude's memories.
 - **Rotate a key:** `POST {base}/pair/rotate` with the current key → a new key (the old one stops working). Revoking is
   {owner}'s, in the console.

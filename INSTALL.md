@@ -63,9 +63,13 @@ Run read-only checks and note the answers:
 
 ## 3. Install
 
-1. Make a folder (e.g. `~/brain`), copy `deploy/compose.example.yaml` to `compose.yaml` there, and fill it in from sections 1–2:
-   `user` = their uid:gid · `BRAIN_OWNER_NAME` · `BRAIN_HOST` = this machine's name (lowercase-dashes) · `BRAIN_PROJECTS_PATH`
-   · `BRAIN_VIEWER_URL` = the address they'll open · the ONE `ports` line (or proxy labels/network) for the access they chose.
+1. Make a folder (e.g. `~/brain`) and get the example compose file into it:
+   `curl -fsSL https://raw.githubusercontent.com/roydufek/Combmind/main/deploy/compose.example.yaml -o compose.yaml`.
+   Fill it in from sections 1–2 **by editing compose.yaml itself** (replace the `${…:-default}` values; step 2 writes `.env`
+   and would overwrite anything else you put there): `user` = their uid:gid · `TZ` = their time zone (e.g.
+   `America/New_York` — the nightly jobs run on this clock) · `BRAIN_OWNER_NAME` · `BRAIN_HOST` = this machine's name
+   (lowercase-dashes) · `BRAIN_PROJECTS_PATH` · `BRAIN_VIEWER_URL` = the address they'll open · the ONE `ports` line (or
+   proxy labels/network) for the access they chose.
    Remove the volume lines for harnesses they don't use — and **create the folders that should exist first** (Docker creates a
    missing bind-mount folder as root, which then breaks that harness).
 2. The secret key, without seeing it: `printf 'BRAIN_SECRET_KEY=%s\n' "$(openssl rand -hex 32)" > .env && chmod 600 .env`
@@ -73,7 +77,7 @@ Run read-only checks and note the answers:
 3. `mkdir -p data && docker compose up -d`, wait for healthy (`docker compose ps`). The first start downloads the
    meaning-search model (~640 MB, once).
    **Keep the built-in meaning-search model (`BRAIN_EMBED_URL=builtin`, Qwen3-Embedding-0.6B) — it is the supported setup.**
-   Combmind's duplicate check, gardener and brief relevance are calibrated to this model's scores (brain D-0121); another
+   Combmind's duplicate check, gardener and brief relevance are calibrated to this model's scores; another
    embedding model (an Ollama or other OpenAI-style URL) still works for search but is unsupported and makes those checks
    unreliable. It runs on the CPU (`BRAIN_EMBED_THREADS`, default 2) — no GPU or Ollama needed. A GPU or local models found
    in section 1 matter only for the curator's "Model address" (section 7).
@@ -83,10 +87,13 @@ Run read-only checks and note the answers:
 
 1. They open `BRAIN_VIEWER_URL`. It asks for a **setup code**: tell them to open `data/setup-code.txt` themselves (or run
    `docker exec brain cat /data/setup-code.txt` in their own terminal). You don't read it.
-2. They create the owner account (password ≥ 12 characters). Optional: single sign-on in Settings if they run an OIDC provider
+2. They create the owner account: a username and a password (≥ 12 characters). Optional: single sign-on in Settings if they run an OIDC provider
    (Authentik, Pocket ID, Keycloak, …).
-3. Projects page: mark private projects (question 5). Settings → Session check: Normal is the default; Quiet if they want fewer
-   interruptions, Thorough if they want everything.
+3. Settings → Session check: Normal is the default; Quiet if they want fewer interruptions, Thorough if they want everything.
+   Private projects (question 5): the Projects page lists a project once its folder has been read (the mirror job runs every
+   15 minutes — Health → mirror → Run now to do it at once) or once it has its first record. Mark them private there before
+   the first import (section 8). A project folder is read when it has an `AGENTS.md`, `CLAUDE.md` or `STATUS.md`; Health →
+   mirror names the folders it skipped.
 
 ## 5. Connect their harnesses (each gets its own key)
 
@@ -97,21 +104,25 @@ Every harness/machine connects with its OWN key, which the owner approves in the
    — or the two HTTP calls in agents.md. **Keep it running in the foreground** until they click Approve in the console
    (Connections shows the code; it must match). The key lands in `~/.config/brain/<name>.json` (mode 600), never on screen.
    No install needed for it: `uvx --from git+https://github.com/roydufek/Combmind brain-connect …` (or `pipx run --spec
-   git+https://github.com/roydufek/Combmind brain-connect …`; both need Python 3.13+ and uv or pipx). No uv yet? `curl -LsSf https://astral.sh/uv/install.sh | sh` (Linux/macOS;
-   Windows: `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`) — it brings its own Python if needed.
+   git+https://github.com/roydufek/Combmind brain-connect …`; both need Python 3.13+ and uv or pipx). No uv yet? `curl -LsSf https://astral.sh/uv/install.sh | sh && source $HOME/.local/bin/env` (Linux/macOS; the
+   second part puts `uvx` on the PATH of this shell. Windows: `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`,
+   then open a new terminal) — it brings its own Python if needed.
 3. Add Combmind to the harness's MCP settings: Streamable HTTP, URL `<BRAIN_VIEWER_URL>/mcp`, header
    `Authorization: Bearer <key>` — read the key from the file/an environment variable in the harness's own way (check the
-   harness's docs for its current syntax: Claude Code `claude mcp add --transport http …` with a header; Codex
-   `[mcp_servers.brain]` with `bearer_token_env_var`; T3 Code: Settings → MCP servers, header `Bearer ${VAR}`). Never paste
-   the key into chat.
+   harness's docs for its current syntax). Claude Code, with the key read from the file by the shell so it never shows:
+   `claude mcp add --scope user --transport http brain <BRAIN_VIEWER_URL>/mcp --header "Authorization: Bearer $(python3 -c
+   'import json,os;print(json.load(open(os.path.expanduser("~/.config/brain/<name>.json")))["token"])')"` — Claude Code
+   then keeps the key in its own settings (`~/.claude.json`, private to the user). Codex: `[mcp_servers.brain]` with
+   `bearer_token_env_var`; T3 Code: Settings → MCP servers, header `Bearer ${VAR}`. Never paste the key into chat.
 4. Test: a new session → the agent calls `brief(<project>)` and gets an answer.
 5. **No hooks needed.** The session check (anything broken, the curator's questions) arrives inside `brief`, which every agent
-   is told to call first — it works the same in every harness, so don't add per-harness hooks (D-0077: keep the install small).
+   is told to call first — it works the same in every harness, so don't add per-harness hooks (keep the install small).
 
 ## 6. Other machines (collectors)
 
 On each other machine where they use AI agents: pair a collector there (`--kind collector`, name = that machine), then run
-`brain-collect --credentials <file> --projects <their projects folder>` every ~10 minutes with that OS's scheduler (launchd /
+`brain-collect --credentials <file> --projects <their projects folder>` (no install: `uvx --from
+git+https://github.com/roydufek/Combmind brain-collect …`) every ~10 minutes with that OS's scheduler (launchd /
 Task Scheduler / a systemd user timer — set it up for them, hidden, no console window). It sends only what changed:
 conversations (secret-scrubbed on that machine before sending), screenshots, project instruction files and docs. A machine
 with Docker can run the same thing as a small container instead.
@@ -167,7 +178,9 @@ In this order — the order is the trust order:
 
 ## 9. Check before you say "done"
 
-- `<BRAIN_VIEWER_URL>/healthz` → ok; console Health: jobs ok (collect, mirror, backup), meaning-search vectors growing.
+- `<BRAIN_VIEWER_URL>/healthz` → ok; console Health: jobs ok (collect, mirror, backup). The meaning-search count on Health counts pieces of *conversations*
+  (records and docs are searched by meaning too, but don't show in it) — it stays at 0 until the first conversations are
+  collected, which is fine.
 - Connections: every harness and collector listed, nothing pending, no shared key.
 - A fresh session in each harness gets a brief; `search` finds something only Combmind could know.
 - Settings → AI model: Test works (if they chose one).

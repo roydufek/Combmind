@@ -1,4 +1,4 @@
-"""Send this machine's conversations and projects to a brain — v0.17.0 (brain D-0066/D-0067). Run it every ~10 minutes
+"""Send this machine's conversations and projects to Combmind. Run it every ~10 minutes
 with the OS scheduler (launchd / Task Scheduler / systemd timer); it sends only what changed.
 
     brain-collect --credentials ~/.config/brain/alex-laptop.json --projects ~/code

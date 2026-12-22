@@ -42,6 +42,7 @@ services:
       # What it learns from on THIS machine (read-only; drop a line to skip a source):
       - ${HOME}/.claude/projects:/src/claude:ro      # Claude Code conversations (+ its memories)
       - ${HOME}/.codex/sessions:/src/codex:ro        # Codex conversations
+      # T3 Code needs no line of its own: it runs Claude Code / Codex underneath, so the two lines above hold its conversations.
       - ${BRAIN_PROJECTS_PATH:-/home/me/projects}:/src/projects:ro   # your projects (instruction files, docs)
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8790/healthz', timeout=4).status == 200 else 1)"]

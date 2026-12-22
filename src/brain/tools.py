@@ -340,9 +340,10 @@ def general_brief(idx: Index, project: str, recs, known: list[str]) -> dict:
         cards = {p["name"]: p.get("description") or "" for p in recs.all_project_settings()}
     out: dict = {
         "project": None,
-        "mode": (f"general — {project!r} is not a project the brain knows (a thread outside any project). Answer from the "
-                 "records of every open project; when you write a record, file it under the project it's ABOUT (from the "
-                 "list) — never invent a project name. Questions about one project are best asked inside it."
+        "mode": (f"general or new — {project!r} has no records yet. If it is the folder you are working in, it is simply new here: record under "
+                 f"{project!r} (the first record creates it) and `state` where things stand. If it is NOT (a thread outside "
+                 "any project), answer from the records of every open project and file records under the project they're "
+                 "ABOUT (from the list) — don't invent other names."
                  if project.strip() else "general — no project given"),
         "projects": [{"name": p, **({"card": cards[p][:160]} if cards.get(p) else {})} for p in known
                      if p not in private and p != "global"],
@@ -379,9 +380,12 @@ def brief(idx: Index, project: str, recs=None) -> dict:
                               f"project='{project}'; opening one of its records or past conversations with `get` needs include_private=true. "
                               "Don't copy its content into other projects.")
     cut = recs.cutover_of(project) if recs is not None else None
+    has_notes = any(f[1] == project and (f[3] in ("STATUS.md",) or f[3].startswith("decisions/"))
+                    for f in (idx.files(project=project) if hasattr(idx, "files") else []))
     out["mode"] = (f"cut over to the brain on {cut['created'][:10]} ({cut['id']}): records only — write here, its STATUS/"
                    "decisions files are frozen history" if cut else
-                   "not cut over yet: keep its files (STATUS.md, decisions/) current too, as its AGENTS.md says")
+                   "not cut over yet: keep its files (STATUS.md, decisions/) current too, as its AGENTS.md says" if has_notes else
+                   "records only: write decisions, lessons, open items and `state` here")
     if recs is not None:
         hide = _hidden(idx, project)
         proposed = [r for r in recs.list(status={"proposed"}, limit=100) if r["project"] not in hide][:50]

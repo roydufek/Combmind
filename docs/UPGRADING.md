@@ -12,6 +12,17 @@ archive copy needs about as much free disk as the archive itself). To roll back:
 
 ---
 
+## v0.30.1 (2026-12)
+
+**Prepare:** nothing. **After** (from the first fresh-install test):
+- A project folder with only a `CLAUDE.md` is read now (before: only `AGENTS.md` / `STATUS.md`); Health → mirror names the
+  folders it skipped and why.
+- The first `brief` for a project with no records yet tells the agent to record under that name (it creates the project),
+  instead of a dead end.
+- The console opens on Needs you; the chat viewer opens on a tab that has conversations; small fixes (Health's wording for
+  a curator that is off, a stray "null" on the Inventory page). INSTALL.md: how to get the compose file, `TZ`, edit the
+  compose file not `.env`, uv on the PATH, the full Claude Code command, what the meaning-search count shows.
+
 ## v0.30.0 (2026-12) — the first public release
 
 **Prepare:** if your install relied on the one folder that used to be excluded from indexing by a hard-coded rule (a

@@ -217,7 +217,7 @@ async function inventoryPage() {
         el("td", {}, e.records ? el("a", { class: "count", href: "#/records?entity=" + encodeURIComponent(e.name) }, String(e.records)) : el("span", { class: "faint" }, "—"))))))),
     d.tags_not_in_inventory.length ? el("div", { class: "card", style: "margin-top:16px" }, el("h3", {}, "Tags that aren't in the inventory"),
       el("p", { class: "note" }, "Records are tagged with these names, but the inventory doesn't know them — a typo, or something worth adding."),
-      el("div", { class: "chips" }, ...d.tags_not_in_inventory.map(t => el("a", { class: "pill", href: "#/records?entity=" + encodeURIComponent(t.name), style: "text-decoration:none" }, `${t.name} · ${t.records}`)))) : null);
+      el("div", { class: "chips" }, ...d.tags_not_in_inventory.map(t => el("a", { class: "pill", href: "#/records?entity=" + encodeURIComponent(t.name), style: "text-decoration:none" }, `${t.name} · ${t.records}`)))) : "");
 }
 
 // ── Settings ────────────────────────────────────────────────────────────────────────────────────────
@@ -518,7 +518,7 @@ function jobsCard(jobs) {
     }
     return el("tr", {}, el("td", {}, el("div", { style: "font-weight:550" }, name), el("div", { class: "mute", style: "font-size:12.5px" }, JOB_TEXT[name] || "")),
       el("td", { "data-label": "Status" }, state), el("td", { class: "mute", style: "white-space:nowrap", "data-label": "Last run" }, j.last_run ? fmt(j.last_run) : "—"),
-      el("td", { class: "mute", "data-label": run ? "Now" : "Result" }, !j.enabled ? "its folder isn't mounted" : run ? el("div", {}, el("div", { style: "font-weight:550" }, live), el("div", {}, j.result ? `Last: ${j.result}` : "")) : (j.result || "")),
+      el("td", { class: "mute", "data-label": run ? "Now" : "Result" }, !j.enabled ? (name === "curate" ? "off — choose an AI model in Settings to turn it on" : "off — its folder isn't mounted") : run ? el("div", {}, el("div", { style: "font-weight:550" }, live), el("div", {}, j.result ? `Last: ${j.result}` : "")) : (j.result || "")),
       el("td", { style: "text-align:right;white-space:nowrap;padding-top:8px" }, ...(stopBtn ? [stopBtn, b] : [b])));
   });
   // v0.24.13: while anything runs, re-read ONLY the jobs (/api/jobs, ~2 KB) every 5 s and redraw only this table — the rest
@@ -618,7 +618,7 @@ $("#menu-btn").onclick = showMenu;
 document.querySelectorAll("#nav a[data-r]").forEach(a => a.addEventListener("click", showPage));
 showPage();
 async function route() {
-  const [r, query] = (location.hash.replace(/^#\//, "") || "records").split("?");
+  const [r, query] = (location.hash.replace(/^#\//, "") || "queue").split("?");   // v0.30.1: the console opens on Needs you
   document.querySelectorAll("#nav a[data-r]").forEach(a => a.classList.toggle("on", a.dataset.r === r));
   showPage();
   const navA = document.querySelector(`#nav a[data-r="${r}"]`) || document.querySelector('#nav a[data-r="records"]');

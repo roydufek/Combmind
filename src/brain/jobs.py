@@ -200,7 +200,11 @@ class Jobs:
         man = build_tar(cfg, buf)
         buf.seek(0)
         n = receive(buf, self.data, self.host)
-        return f"{n} files ({len(man['files'])} found)"
+        from .corpus import skipped_folders
+        skip = skipped_folders(cfg)
+        note = (f"; not read: {', '.join(skip[:6])}{' …' if len(skip) > 6 else ''} (a project needs an AGENTS.md, CLAUDE.md or "
+                "STATUS.md)") if skip else ""
+        return f"{n} files ({len(man['files'])} found){note}"
 
     def curate(self) -> str:
         r = self.curator.run()

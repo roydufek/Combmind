@@ -94,7 +94,19 @@ def is_project_root(d: Path) -> bool:
         return False
     if (d / ".git").is_file():              # linked git worktree — not a project
         return False
-    return (d / "AGENTS.md").exists() or (d / "STATUS.md").exists()
+    return any((d / n).exists() for n in PROJECT_MARKERS)
+
+
+PROJECT_MARKERS = ("AGENTS.md", "CLAUDE.md", "STATUS.md")   # v0.30.1: CLAUDE.md too (a Claude Code repo often has only that)
+
+
+def skipped_folders(cfg: CorpusConfig) -> list[str]:
+    """v0.30.1: folders in the projects folder that are NOT read (no AGENTS.md / CLAUDE.md / STATUS.md) — shown on Health,
+    so a project that never shows up in search isn't a silent mystery."""
+    if not cfg.docs_root.is_dir():
+        return []
+    return sorted(d.name for d in cfg.docs_root.iterdir()
+                  if d.is_dir() and not d.name.startswith(".") and not (d / ".git").is_file() and not is_project_root(d))
 
 
 def _walk_app_docs(cfg: CorpusConfig, repo: Path):

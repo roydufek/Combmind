@@ -66,7 +66,7 @@
     </div>
     <div class="side-scroll"><div class="list" id="list"></div><div class="more" id="listmore" hidden>Load more</div></div>
     <div class="side-foot"><nav class="nav">
-      <a href="/console#/records"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Console</a>
+      <a href="/console"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Console</a>
       <a href="/logout"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>Sign out</a>
     </nav></div>
   </aside>
@@ -203,10 +203,13 @@ function renderBatch(rows) {
 function reveal(node) { for (let p = node.parentElement; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = true; }
 
 // ── thread list (keyset by `before`) ──
+let listGen = 0;                         // v0.30.1: a slower, older list request never draws over a newer one
 async function loadList(reset) {
-  if (reset) { cursor = null; $("#list").textContent = ""; }
+  if (reset) { cursor = null; $("#list").textContent = ""; listGen++; }
+  const gen = listGen;
   if (reset) loadCounts();
   const rows = await api("/api/threads", { q: $("#filter").value, project: $("#project").value, before: cursor, private: priv(), category: cat });
+  if (gen !== listGen) return;
   if (reset && !rows.length) $("#list").append(el("div", "empty", "Nothing here yet."));
   rows.forEach(t => {
     const it = el("div", "item"); it.dataset.id = t.id;
@@ -220,7 +223,13 @@ async function loadList(reset) {
 async function loadCounts() {
   const n = await api("/api/counts", { q: $("#filter").value, project: $("#project").value, private: priv() });
   document.querySelectorAll(".tab").forEach(b => { b.querySelector(".n").textContent = (n[b.dataset.cat] ?? 0).toLocaleString(); });
+  if (firstCounts) {                     // v0.30.1: open on a tab that has conversations (a new install's first one may be a side chat)
+    firstCounts = false;
+    const t = !n[cat] && ["main", "side", "scheduled"].find(c => n[c]);
+    if (t) document.querySelector(`.tab[data-cat="${t}"]`).click();
+  }
 }
+let firstCounts = true;
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   cat = b.dataset.cat; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
   $("#q").value = ""; $("#back").hidden = true; loadList(true);

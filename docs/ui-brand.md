@@ -77,6 +77,8 @@ content first. Light and dark follow the operating system.
   `.note` line saying what the powerful ones do ("Run jobs" spends the AI budget and still needs the owner's words per run;
   admin can revoke other connections), then **Save access** (primary) + **Cancel** (`.ghost`). Granting admin asks first. While
   an editor is open the page doesn't refresh itself. On a phone the connections table stacks (one card per connection).
+- **Landing (v0.30.1):** `/console` opens **Needs you** (the one page that asks something of the owner); the chat viewer
+  opens on the first tab that has conversations (Main, else Side, else Scheduled).
 - **Surfaces:** `.card` for grouped settings, `.table-card` around tables, `.stat` tiles for numbers.
 - **Shell:** `.app` = sidebar (`.side`: brand, nav with icons, footer with the user) + `.content`; `.topbar` for a sticky title;
   `.page` + `.page-head` (title + one-line explanation) on console pages.

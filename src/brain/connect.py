@@ -1,4 +1,4 @@
-"""Pair this machine (or a harness on it) with a brain — v0.17.0, brain D-0067. Standard library only.
+"""Pair this machine (or a harness on it) with Combmind. Standard library only.
 
     brain-connect https://brain.example --name alex-laptop --kind collector     → shows a code; the owner approves it in the
                                                                                   console; the key goes straight into a file
