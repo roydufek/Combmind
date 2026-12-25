@@ -19,6 +19,18 @@
   .detail { position: sticky; top: 76px }
   .detail-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px } .detail-head .id { font-weight: 680; font-size: 15px }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line) }
+  .dcard { margin-bottom: 12px } .dq { font-size: 17px; font-weight: 650; margin: 8px 0 2px; line-height: 1.3 }
+  .subjects { display: grid; gap: 10px; margin: 4px 0 10px } .subjects.two { grid-template-columns: 1fr 1fr } @media (max-width: 720px) { .subjects.two { grid-template-columns: 1fr } }
+  .subject { border: 1px solid var(--line2); border-radius: var(--r-sm); padding: 10px 12px; min-width: 0 }
+  .subject .t { font-weight: 600; margin: 2px 0 } .subject .x { font-size: 13px; color: var(--mute); white-space: pre-wrap; line-height: 1.45 }
+  .subject .q { font-size: 12.5px; color: var(--mute); margin-top: 6px; font-style: italic }
+  .dcard .lab { font-size: 11px; font-weight: 650; letter-spacing: .04em; color: var(--faint); text-transform: uppercase; margin-bottom: 3px }
+  .evidence { background: var(--hover); border-radius: var(--r-sm); padding: 9px 12px; margin: 8px 0; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere }
+  .evidence .open { font-size: 12px; text-decoration: none; white-space: nowrap }
+  .since { border: 1px dashed var(--line2); border-radius: var(--r-sm); padding: 9px 12px; margin: 8px 0; font-size: 13.5px; line-height: 1.45 } .since b { color: var(--warn) }
+  .choices { margin-top: 14px } .choice { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; padding: 9px 13px; max-width: 100% }
+  .choice .l { font-weight: 600 } .choice .m { font-weight: 450; font-size: 12px; opacity: .8; white-space: normal }
+  .editor { margin-top: 12px } .editor textarea { width: 100%; margin-top: 4px }
   .rec { margin: 8px 0 0; padding: 9px 12px; background: var(--acc-soft); border-radius: var(--r-sm); font-size: 13px; line-height: 1.45 }
   .rec b { font-weight: 600 }
   .quote { margin: 14px 0 0; padding: 10px 14px; background: var(--hover); border-radius: 10px; font-size: 13px; color: var(--mute) }
@@ -375,22 +387,56 @@ function sessionCard() {
 }
 
 // ── Needs you (v0.25.1, brain D-0226): the owner's decisions — everything safe the brain fixes by itself ─────────────
+// v0.31.0: Needs-you cards explain themselves (docs/ui-brand.md → Decision cards). The server builds each card (cards.py):
+// one question, the records in full, the actual words from the conversation, what changed since, and buttons that say
+// what will happen. This page only draws it.
 const QUEUE_KIND = {
-  approve: ["Waiting for your OK", "Stored as proposed — agents treat them as undecided until you answer."],
-  quote: ["Approvals to confirm", "Marked as approved by you, but your exact words weren't found in your messages."],
-  fix: ["Suggested fixes", "The curator's proposals — nothing changes until you accept."],
-  question: ["The curator's questions", "Things it found in conversations and isn't sure about."],
+  approve: ["Make these official?", "Written without your own words, so agents treat them as undecided until you answer."],
+  quote: ["Did you decide these?", "Recorded as your decisions, but the exact words weren't found as one message of yours."],
+  fix: ["Suggested tidy-ups", "Nothing changes until you choose."],
+  question: ["Keep these as notes?", "Things the curator found in conversations and wasn't sure about."],
   size: ["Big briefs", "What every agent reads at the start of every session in that project."],
   stale: ["Still wanted?", "Open for over a month without a touch."] };
-const QUEUE_BUTTONS = {          // [action, label, class, prompt for a typed answer]
-  approve: [["approve", "Approve"], ["decline", "Decline", "danger"]],
-  quote: [["confirm", "Yes, I approved it"], ["decline", "No, I didn't", "danger"]],
-  fix: [["accept", "Accept"], ["decline", "Decline", "ghost"]],
-  question: [["answer", "Answer…", "", "Your answer (kept with the question):"], ["dismiss", "Not worth keeping", "ghost"]],
-  size: [["fine", "Fine as is", "ghost"]],
-  stale: [["done", "Done"], ["keep", "Still wanted", "ghost"], ["drop", "Drop it", "ghost"]] };
 async function refreshQueueCount() {
   try { const r = await fetch("/api/queue"); if (!r.ok) return; const d = await r.json(); $("#queue-count").textContent = d.total ? String(d.total) : ""; } catch (e) {}
+}
+const recLabel = it => { const c = ((it.card || {}).choices || []).find(x => x.action === it.recommend.action); return c ? c.label.replace("…", "") : it.recommend.action; };
+function decisionCard(it) {
+  const c = it.card || { question: it.title, context: it.why, subjects: [], evidence: [], since: [], choices: [] }, rec = it.recommend;
+  const send = (btn, action, extra) => busy(btn, async () => {
+    await api("/api/queue/act", { kind: it.kind, id: it.id, action, ...(extra || {}) }); setTimeout(queuePage, 500); }, "Done ✓");
+  const editor = el("div", { class: "editor", hidden: true });
+  const choices = c.choices.map(ch => {
+    const primary = rec ? rec.action === ch.action && (ch.action !== "keep" || !!ch.edit === !!(rec.note && rec.note !== ch.text)) : false;
+    const b = el("button", { class: "choice" + (primary ? "" : " ghost") }, el("span", { class: "l" }, ch.label), el("span", { class: "m" }, ch.means || ""));
+    b.onclick = () => {
+      if (!ch.edit) return send(b, ch.action, ch.text ? { text: ch.text } : null);
+      const ta = el("textarea", { rows: 3 }); ta.value = (primary && (rec.note || rec.changed || rec.answer)) || ch.prefill || "";
+      const save = el("button", {}, "Save"), cancel = el("button", { class: "ghost" }, "Cancel");
+      save.onclick = () => { if (!ta.value.trim()) { ta.focus(); return; } send(save, ch.action, { text: ta.value.trim() }); };
+      cancel.onclick = () => { editor.hidden = true; };
+      editor.replaceChildren(el("label", { class: "note" }, ch.label.replace("…", "") + ":"), ta, el("div", { class: "actions", style: "border:0;margin-top:8px;padding-top:0" }, save, cancel));
+      editor.hidden = false; ta.focus();
+    };
+    return b;
+  });
+  const subj = s => el("div", { class: "subject" },
+    el("div", { class: "lab" }, s.label + (s.date ? ` · ${s.date}` : "") + (s.status && !["active", "current", "accepted", "open", "proposed"].includes(s.status) ? ` · ${s.status}` : "")),
+    s.title ? el("div", { class: "t" }, s.title) : null,
+    s.text ? el("div", { class: "x" }, s.text) : null,
+    s.quote ? el("div", { class: "q" }, "Your words: “" + s.quote + "”") : null);
+  return el("div", { class: "card dcard" },
+    el("div", { class: "detail-head" }, pill(it.project), c.subjects[0] && c.subjects[0].type ? pill(c.subjects[0].type) : null,
+      el("span", { class: "faint", style: "font-size:12px;margin-left:auto" }, it.id)),
+    el("div", { class: "dq" }, c.question),
+    c.context ? el("p", { class: "note", style: "margin:2px 0 12px" }, c.context) : null,
+    c.subjects.length ? el("div", { class: c.subjects.length > 1 ? "subjects two" : "subjects" }, ...c.subjects.map(subj)) : null,
+    ...c.evidence.map(e => el("div", { class: "evidence" }, el("div", { class: "lab" }, e.who),
+      el("div", {}, e.text, e.link ? el("a", { href: e.link, target: "_blank", rel: "noopener", class: "open" }, " open ›") : ""))),
+    ...c.since.map(x => el("div", { class: "since" }, el("b", {}, x.label + ": "), x.text)),
+    rec ? el("div", { class: "rec", style: "margin:12px 0 0" }, el("b", {}, `Recommended: ${recLabel(it)}`), rec.why ? " — " + rec.why : "",
+      rec.note ? el("div", { class: "faint", style: "margin-top:3px" }, `Wording it would keep: “${rec.note}”`) : null) : null,
+    el("div", { class: "actions choices" }, ...choices), editor);
 }
 async function queuePage() {
   const d = await api("/api/queue");
@@ -398,34 +444,10 @@ async function queuePage() {
   const main = $("#main");
   const intro = head("Needs you", `Decisions only you can make. Everything Combmind can fix safely, it fixes by itself.`);
   if (!d.total) { main.replaceChildren(intro, empty("Nothing waits for you — everything is tidy.")); return; }
-  const answer = async (btn, it, action, extra) => busy(btn, async () => {
-    await api("/api/queue/act", { kind: it.kind, id: it.id, action, ...(extra || {}) }); setTimeout(queuePage, 500); }, "Done ✓");
-  const card = it => {
-    const btns = [], rec = it.recommend;
-    // v0.28.0 (D-0416): the recommended answer is the filled button; without one, the card looks as before
-    const b = (label, action, cls, ask) => {
-      if (rec) cls = rec.action === action ? "" : (cls === "danger" ? "danger" : "ghost");
-      const x = el("button", { class: cls || "" }, label);
-      x.onclick = () => { let extra; if (ask) { const t = prompt(ask, rec && rec.action === action && rec.answer ? rec.answer : ""); if (!t) return; extra = { text: t }; } answer(x, it, action, extra); }; return x; };
-    for (const [action, label, cls, ask] of QUEUE_BUTTONS[it.kind] || []) btns.push(b(label, action, cls, ask));
-    const label = a => ((QUEUE_BUTTONS[it.kind] || []).find(x => x[0] === a) || [a, a])[1].replace("…", "");
-    const means = Object.entries(it.answers || {}).map(([a, d]) => `${label(a)}: ${d}`).join(" · ");
-    return el("div", { class: "card", style: "margin-bottom:10px" },
-      el("div", { class: "detail-head" }, el("span", { class: "faint", style: "font-size:12.5px;font-weight:600" }, it.id), pill(it.project), it.type ? pill(it.type) : null),
-      el("div", { style: "font-weight:600;margin:6px 0 2px" }, it.title || ""),
-      it.text ? el("p", { class: "note", style: "margin:4px 0 0" }, it.text.length > 280 ? it.text.slice(0, 280) + "…" : it.text) : null,
-      it.change ? el("p", { class: "note", style: "margin:6px 0 0" }, it.change) : null,
-      it.quote ? el("div", { class: "quote" }, "“" + it.quote + "”") : null,
-      el("p", { class: "note", style: "margin:8px 0 10px" }, it.why || ""),
-      rec ? el("div", { class: "rec", style: "margin:0 0 10px" }, el("b", {}, `Recommended: ${label(rec.action)}`), rec.why ? " — " + rec.why : "",
-        rec.answer ? el("div", { class: "faint", style: "margin-top:3px" }, `Answer it would save: “${rec.answer}”`) : null) : null,
-      el("div", { class: "actions" }, ...btns),
-      means ? el("p", { class: "note faint", style: "margin:8px 0 0;font-size:12px" }, means) : null);
-  };
   const recd = d.items.filter(i => i.recommend);
-  let applyCard = null;
+  let applyCard = "";
   if (recd.length) {
-    const count = {}; for (const it of recd) { const l = ((QUEUE_BUTTONS[it.kind] || []).find(x => x[0] === it.recommend.action) || [0, it.recommend.action])[1].replace("…", ""); count[l] = (count[l] || 0) + 1; }
+    const count = {}; for (const it of recd) { const l = recLabel(it); count[l] = (count[l] || 0) + 1; }
     const summary = Object.entries(count).map(([l, n]) => `${l} ${n}`).join(" · ");
     const go = el("button", {}, "Apply recommendations");
     go.onclick = () => { if (!confirm(`Answer ${recd.length} item(s) the recommended way?\n\n${summary}`)) return;
@@ -434,22 +456,12 @@ async function queuePage() {
         setTimeout(queuePage, 500); }, "Done ✓"); };
     applyCard = el("div", { class: "card", style: "margin-bottom:22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap" },
       el("div", { style: "flex:1;min-width:220px" }, el("div", { style: "font-weight:600" }, `${recd.length} recommendation${recd.length > 1 ? "s" : ""} ready`),
-        el("p", { class: "note", style: "margin:2px 0 0" }, `The curator read each against your records: ${summary}. Each card says why — answer one by one, or all at once.`)), go);
+        el("p", { class: "note", style: "margin:2px 0 0" }, `${summary}. Each card shows its evidence and why — answer one by one, or all at once.`)), go);
   }
   const groups = Object.keys(QUEUE_KIND).map(k => [k, d.items.filter(i => i.kind === k)]).filter(([, xs]) => xs.length);
-  main.replaceChildren(intro, applyCard || "", ...groups.map(([k, xs]) => {
-    let bulk = null;
-    if (xs.length > 1 && (k === "quote" || k === "fix")) {
-      bulk = el("button", { class: "ghost" }, k === "quote" ? "Confirm all" : "Accept all");
-      bulk.onclick = () => { if (!confirm(`${bulk.textContent} ${xs.length}?`)) return; busy(bulk, async () => {
-        for (const it of xs) await api("/api/queue/act", { kind: it.kind, id: it.id, action: k === "quote" ? "confirm" : "accept" });
-        setTimeout(queuePage, 500); }, "Done ✓"); };
-    }
-    return el("section", { style: "margin-bottom:22px" },
-      el("div", { style: "display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 4px" },
-        el("h3", { style: "margin:0;font-size:15px" }, `${QUEUE_KIND[k][0]} · ${xs.length}`), bulk),
-      el("p", { class: "note", style: "margin:0 0 10px" }, QUEUE_KIND[k][1]), ...xs.map(card));
-  }));
+  main.replaceChildren(intro, applyCard, ...groups.map(([k, xs]) => el("section", { style: "margin-bottom:22px" },
+    el("h3", { style: "margin:0 0 4px;font-size:15px" }, `${QUEUE_KIND[k][0]} · ${xs.length}`),
+    el("p", { class: "note", style: "margin:0 0 10px" }, QUEUE_KIND[k][1]), ...xs.map(decisionCard))));
 }
 
 // ── Health ──────────────────────────────────────────────────────────────────────────────────────────

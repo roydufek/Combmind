@@ -898,7 +898,9 @@ class Curator:
             verified = chk["verified"] and chk["where"].startswith(f"archive:{tid}#")
         if item.get("confidence") != "high" or (kind in ("decision", "preference") and not verified) \
                 or (kind == "decision" and not (item.get("because") or "").strip()):
-            ask(item.get("question") or f"Is this right, and worth keeping? \"{title}\"")
+            # v0.31.0: the note it would keep (and its kind) always rides along, so the owner's "Keep it" can save it
+            q = (item.get("question") or "").strip()
+            ask((q + " — " if q else "") + f"Is this right, and worth keeping? ({kind}) \"{title}\"")
             return
         if pp["records"] >= cap:
             return

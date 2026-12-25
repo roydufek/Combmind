@@ -99,7 +99,7 @@ class Proposals:
     def decline(self, rid: str, actor: str) -> dict:
         return self._close(rid, "declined", actor)
 
-    def accept(self, rid: str, recs, actor: str) -> dict:
+    def accept(self, rid: str, recs, actor: str, swap: bool = False) -> dict:
         """Apply the fix as the owner's change. A target that changed meanwhile (superseded, retired) makes it a no-op that
         says so — never a surprise edit."""
         from .records import RecordError
@@ -138,6 +138,8 @@ class Proposals:
             recs.amend(t[0], reason, title=p.get("title") or "", body=p.get("text") or "", actor=actor)
             return self._close(rid, "accepted", actor, f"{t[0]} shortened")
         keep, drop = p.get("keep"), p.get("drop")
+        if swap:                                               # v0.31.0: the owner keeps the other one
+            keep, drop = drop, keep
         rk, rd = recs.get(keep or ""), recs.get(drop or "")
         if not rk or not rd or rd["status"] in ("superseded", "retired", "resolved", "declined"):
             return self._close(rid, "accepted", actor, "records changed meanwhile — nothing changed")

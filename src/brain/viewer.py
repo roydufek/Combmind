@@ -366,7 +366,7 @@ def build_viewer(data: Path, owner: str = "", recs=None, index=None, embedder=No
 
     async def queue_get(request: Request):            # v0.25.1: "Needs you" — the owner's decisions (brain D-0226)
         from . import queue as q
-        its = q.items(need(recs, "records"), data, proposals=proposals)
+        its = q.items(need(recs, "records"), data, proposals=proposals, with_cards=True)
         return JSONResponse({"items": its[:300], "total": len(its)})
 
     async def queue_act(request: Request):

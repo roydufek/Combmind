@@ -61,17 +61,35 @@ content first. Light and dark follow the operating system.
 - **Lists:** `.item` rows with `.t` (title) and `.m` (meta); hover wash, `.on` for the selected one.
 - **Status:** `.pill` + the status name (`active`, `proposed`, `private` …).
 - **Count badge:** `.count` — a small accent-soft number after a nav label (e.g. Needs you · 3); hidden at zero.
-- **Decision cards (v0.25.1, Needs you):** one `.card` per item — pills (project, type) + id, the title, the quoted
-  words if any (`.quote`), one line saying why it's here, then its answers as buttons: the main answer filled, the
-  others `.ghost`, a destructive one `.danger`. A group's bulk answer ("Confirm all") sits beside the group title. v0.26.2: a "Big briefs" group (size, the parts
-  that weigh most, one **Fine as is** `.ghost` answer) — the trims themselves arrive as ordinary Suggested fixes.
-  v0.28.0 (D-0416): every card says in plain words what each answer does — one `.note` line under the buttons
-  ("Approve: agents treat it as decided · Decline: …"). When the curator has a recommendation, a `.rec` box sits above the
-  buttons (accent-soft wash, `--r-sm`): **Recommended: <answer>** + its one-sentence reason (and, for a question, the answer
-  it would save); that answer's button is the filled one, the others `.ghost`. When any card has one, a `.card` at the top
-  of the page says how many and offers **Apply recommendations** (primary); it asks first, listing the count per answer
-  ("Approve 3 · Decline 2 · Accept 4"), then answers them all and the page reloads. A card without a recommendation looks as
-  before.
+- **Decision cards (Needs you; rewritten v0.31.0 after the owner couldn't tell what he was approving).** The rule: a person
+  who has never seen the record must understand, from the card alone, what is being asked, what the evidence is and what
+  each button will do. Anatomy, top to bottom:
+  1. **Pills:** project · what it is · the date (`decision · Dec 21`). The record id is a small faint link at the end, never
+     the headline.
+  2. **The question** — ONE plain question in the card's title style (17 px, 650): *Did you decide this?* (an approval whose
+     words weren't found as one message) · *Make this official?* (a proposed decision/rule/preference) · *These two say the
+     same thing. Keep one?* (duplicate) · *These two disagree. Which is right?* (contradiction) · *Use the shorter wording?* ·
+     *Retire this rule?* · *Add the tag X?* · *Keep this as a note?* (a curator question) · *Still wanted?* (stale) · *Is this
+     brief too long?* (size). A card never asks two things.
+  3. **One `.note` line of context:** why it's here, in a sentence ("An agent recorded this as your decision; your words were
+     found, but in two messages").
+  4. **`.subject` boxes** (outlined, `--r-sm`): what is being decided, in full — the record's title and text, labelled
+     ("THE DECISION", "THE NOTE IT WANTS TO KEEP", "RULE R-0040 · Dec 12"). Two records (duplicate, contradiction, a rule and
+     the global rule it repeats, before/after a shortening) sit **side by side** on desktop and stack on a phone, each with its
+     id, type, date and the owner's quote if it has one.
+  5. **`.evidence` boxes** (muted wash): the actual words from the conversation, each labelled by speaker and time ("YOU, DEC 21
+     · HOMELAB", "AGENT") with an **open ›** link to that spot in the chat viewer. Never a bare `[201]` line number or a
+     bare record id — a record is always shown with its title.
+  6. **`.since` box** (dashed outline, the label in `--warn`): **Changed since:** / **Already recorded:** — newer records that
+     affect the answer, each with id + title + date. It informs; it never replaces the card's question.
+  7. **`.rec`** (accent-soft wash): **Recommended: <the button's label>** + one sentence that answers the card's question from
+     what the card shows.
+  8. **Buttons as outcomes:** each button is a two-line `.choice`: the answer in words ("Keep R-0040, retire P-0032") and, in a
+     small second line, exactly what happens ("P-0032 stays in history; agents stop reading it"). The recommended one is filled,
+     the others outlined; a "No" that changes a record's status is never red unless it deletes something. A button that needs
+     words (reword a note, say what changed) opens a small inline editor prefilled with the suggestion, not a browser prompt.
+  The **Apply recommendations** card at the top of the page stays (counts per answer, asks first). Groups keep their headings
+  but name the question ("Did you decide these? · 4"). On a phone everything stacks in the same order.
 - **Access (v0.26.0, Connections):** a connection's access shows as pills in its row. **Change access** (`.ghost`, beside
   Revoke) opens an editor right under that row: the same toggles as the approval card (`.scopes`; admin in `.risky`), one
   `.note` line saying what the powerful ones do ("Run jobs" spends the AI budget and still needs the owner's words per run;

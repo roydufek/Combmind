@@ -35,7 +35,7 @@ def confirmed(rec: dict) -> bool:
     return any(CONFIRMED_NOTE in (h.get("note") or "") for h in rec.get("history") or [])
 
 
-def items(recs, data: Path, private=frozenset(), proposals=None) -> list[dict]:
+def items(recs, data: Path, private=frozenset(), proposals=None, with_cards: bool = False) -> list[dict]:
     """Every open owner decision, most important first. `private` projects are included (it's the owner's own queue)."""
     out: list[dict] = []
     for r in recs.list(status={"proposed"}, limit=1000):
@@ -68,13 +68,26 @@ def items(recs, data: Path, private=frozenset(), proposals=None) -> list[dict]:
         out.append({"kind": "stale", "id": r["id"], "project": r["project"], "type": r["type"], "title": r["title"],
                     "since": r["updated"], "why": "Open for over 30 days without a touch. Still wanted?"})
     out.sort(key=lambda x: (ORDER[x["kind"]], x.get("since") or ""))
-    from . import tidy                          # v0.28.0 (D-0416): what each answer does + the curator's recommendation
+    from . import cards, tidy                   # v0.28.0 (D-0416): the curator's recommendation; v0.31.0: self-explaining cards
     rec = tidy.recommendations(Path(data))
-    for it in out:
-        it["answers"] = tidy.ANSWERS.get(it["kind"], {})
-        r = rec.get(f"{it['kind']}:{it['id']}")
-        if r and r.get("action") and r.get("since") == (it.get("since") or ""):
-            it["recommend"] = {"action": r["action"], "why": r.get("why", ""), **({"answer": r["answer"]} if r.get("answer") else {})}
+    arc = cards.Archive(Path(data)) if with_cards else None
+    try:
+        for it in out:
+            it["answers"] = tidy.ANSWERS.get(it["kind"], {})
+            r = rec.get(f"{it['kind']}:{it['id']}")
+            fresh = bool(r) and r.get("since") == (it.get("since") or "") and r.get("v") == tidy.REC_VERSION
+            if fresh and r.get("action"):
+                it["recommend"] = {"action": r["action"], "why": r.get("why", ""),
+                                   **{k: r[k] for k in ("note", "changed", "answer") if r.get(k)}}
+            if with_cards:
+                try:
+                    it["card"] = cards.build(it, recs, Path(data), proposals, arc, r if fresh else None)
+                except Exception as e:                      # noqa: BLE001 — one odd item never breaks the page
+                    it["card"] = {"question": it.get("title", ""), "context": f"(couldn't build this card: {e})",
+                                  "subjects": [], "evidence": [], "since": [], "choices": []}
+    finally:
+        if arc is not None:
+            arc.close()
     return out
 
 
@@ -91,6 +104,10 @@ def apply_recommended(recs, data: Path, user: dict, owner: str, proposals=None, 
         body = {"kind": it["kind"], "id": it["id"], "action": r["action"]}
         if r["action"] == "answer":
             body["text"] = f"{r.get('answer', '')} (the curator's recommendation, applied by {owner})"
+        elif r["action"] == "confirm_changed":
+            body["text"] = r.get("changed", "")
+        elif r["action"] == "keep" and it["kind"] == "question":
+            body["text"] = r.get("note", "")
         try:
             act(recs, body, user, owner, proposals=proposals)
             done.append({"id": it["id"], "action": r["action"]})
@@ -153,10 +170,33 @@ def act(recs, body: dict, user: dict, owner: str, proposals=None) -> dict:
     if kind == "quote":
         if action == "confirm":
             return {"ok": True, **recs.note(rid, CONFIRMED_NOTE + " (the quoted words weren't found word for word)", actor)}
+        if action == "confirm_changed":                       # v0.31.0: decided — but something moved on since
+            what = str(body.get("text") or "").strip()
+            if not what:
+                raise RecordError("say what changed")
+            recs.note(rid, CONFIRMED_NOTE + " (the quoted words weren't found word for word)", actor)
+            return {"ok": True, **recs.amend(rid, f"{owner} in the console: decided, but changed since", revisit_if=
+                                            f"Changed since ({owner}, console): {what}"[:400], actor=actor)}
         if action == "decline":
             return {"ok": True, **console.resolve(recs, rid, {"outcome": "decline"}, user, owner)}
-        raise RecordError("quote: confirm or decline")
+        raise RecordError("quote: confirm, confirm_changed or decline")
     if kind == "question":
+        if action == "keep":                                  # v0.31.0: the note becomes a real record
+            from .cards import question_parts
+            q = recs.get(rid) or {}
+            k, claim, free, seq, thread = question_parts(q.get("body") or q.get("title") or "")
+            text = str(body.get("text") or claim).strip()
+            if not text:
+                raise RecordError("nothing to keep")
+            typ = k if k in ("fact", "lesson", "event", "loose_end", "decision", "preference") else "fact"
+            src = f"archive:{thread}#{seq}" if thread else ""
+            new = console.create(recs, {"type": typ, "project": q.get("project") or "global", "title": text[:200],
+                                        "body": f"Kept by {owner} in the console from the curator's question {rid}"
+                                                + (f" (found in {src})." if src else "."),
+                                        "because": "the owner kept it from the curator's question" if typ == "decision" else ""},
+                                 user, owner)
+            recs.resolve(rid, f"kept by {owner} in the console as {new['id']}", actor=actor)
+            return {"ok": True, "kept_as": new["id"]}
         if action == "answer":
             text = str(body.get("text") or "").strip()
             if not text:
@@ -165,7 +205,7 @@ def act(recs, body: dict, user: dict, owner: str, proposals=None) -> dict:
         if action == "dismiss":
             return {"ok": True, **recs.resolve(rid, f"dismissed by {owner} in the console (not right, or not worth keeping)",
                                                actor=actor)}
-        raise RecordError("question: answer or dismiss")
+        raise RecordError("question: keep, answer or dismiss")
     if kind == "stale":
         if action == "keep":
             return {"ok": True, **recs.note(rid, STILL_WANTED_NOTE, actor)}
@@ -190,6 +230,8 @@ def act(recs, body: dict, user: dict, owner: str, proposals=None) -> dict:
             raise RecordError("fix proposals aren't available on this install")
         if action == "accept":
             return {"ok": True, **proposals.accept(rid, recs, actor)}
+        if action == "accept_swap":                           # v0.31.0: keep the other one of the pair
+            return {"ok": True, **proposals.accept(rid, recs, actor, swap=True)}
         if action == "decline":
             item = proposals.decline(rid, actor)
             if item.get("kind_of_fix") in ("duplicate", "contradiction") and len(item.get("targets", [])) == 2:
@@ -198,5 +240,5 @@ def act(recs, body: dict, user: dict, owner: str, proposals=None) -> dict:
                 except Exception:                      # noqa: BLE001
                     pass
             return {"ok": True, **item}
-        raise RecordError("fix: accept or decline")
+        raise RecordError("fix: accept, accept_swap or decline")
     raise RecordError(f"unknown kind {kind!r}")

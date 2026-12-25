@@ -12,6 +12,19 @@ archive copy needs about as much free disk as the archive itself). To roll back:
 
 ---
 
+## v0.31.0 (2026-12)
+
+**Prepare:** nothing.
+
+**After** — Needs you cards explain themselves (docs/ui-brand.md → Decision cards):
+- Each card asks ONE plain question ("Did you decide this?", "These two say the same thing. Keep one?", "Keep this as a
+  note?"), shows the records in full (two side by side), the owner's actual words from the conversation with a link to
+  that spot, what changed since, and buttons that say what will happen.
+- New answers: "Yes, but it's changed since…" (stays decided, with a note of what's different), "Keep the other one" for a
+  pair, and "Keep it as a note" now saves a real record (it used to only close the question).
+- The curator's recommendations follow the same rules (answer only the card's question; quote words, never a bare
+  `[201]`). Existing recommendations are recomputed on the next curator run — until then the cards show none.
+
 ## v0.30.1 (2026-12)
 
 **Prepare:** nothing. **After** (from the first fresh-install test):

@@ -26,29 +26,46 @@ BATCH, MAX_ITEMS = 8, 48                       # items per model request, items 
 CONTEXT_CHARS = 3_500                          # conversation after a question, per item
 
 ANSWERS = {                                    # the answers a card offers, in plain words (also shown on the card)
-    "approve": {"approve": "agents treat it as decided", "decline": "it is kept as declined, so nobody proposes it again"},
-    "quote": {"confirm": "you did approve it — it stays decided", "decline": "you didn't — it becomes a declined decision"},
-    "fix": {"accept": "the change is made (kept in the record's history)", "decline": "nothing changes and it isn't suggested again"},
-    "question": {"answer": "your answer is saved with it and agents use it",
-                 "dismiss": "it's wrong or not worth keeping — closed"},
-    "stale": {"done": "closed as done", "keep": "stays open (asked again in 30 days)", "drop": "closed as no longer wanted"},
+    "approve": {"approve": "make it official — agents treat it as decided",
+                "decline": "turn it down — kept as turned down, so nobody proposes it again"},
+    "quote": {"confirm": "yes, the owner decided this — it stays decided, unchanged",
+              "confirm_changed": "yes, the owner decided this, but something changed since — stays decided with a note of "
+                                 "what's different now (give it in \"changed\")",
+              "decline": "no, the owner didn't decide this — marked as not decided"},
+    "fix": {"accept": "do the suggested change (keep the first record, retire/replace the second)",
+            "accept_swap": "the other way round (keep the second record) — only for two records",
+            "decline": "keep both / keep the original — nothing changes and it isn't suggested again"},
+    "question": {"keep": "keep the note — it is saved as a record agents see (reword it in \"note\" if needed)",
+                 "answer": "answer the curator's free question (give the answer in \"answer\")",
+                 "dismiss": "don't keep it — closed, nothing is written"},
+    "stale": {"done": "it's done — closed as done", "keep": "still wanted — stays open (asked again in 30 days)",
+              "drop": "not wanted any more — closed as dropped"},
     "size": {"fine": "no more reminders until the brief grows another 15 %"},
 }
+REC_VERSION = 2                                # v0.31.0: bump = every card is looked at again with the new rules
 
-PROMPT = """You help {owner} clear their "Needs you" list — the calls their team memory (the brain) leaves to them. For each
-numbered item you get what it is, the answers it offers (and what each does), and context: the records most related to it
-NOW and, for a question, what was said afterwards in the conversation it came from ({owner}'s lines start with "{owner}:").
+PROMPT = """You help {owner} answer their "Needs you" list — the calls their team memory leaves to them. Each numbered item
+is a card with ONE question, what it is about, the answers it offers (and what each does) and evidence: {owner}'s own words
+where they were found, the conversation around it ({owner}'s lines start with "{owner}:"), and the records most related NOW.
 
-For each item:
-- "recommend": the answer you would give — exactly one of the item's answers — and "why": ONE plain sentence for {owner}
-  (no jargon; name the record ids or [line numbers] it rests on). Things change: a proposal that later records contradict
-  should be declined, one that matches how things are now approved.
-- For a question with answer "answer", also "answer": the answer to save, one sentence.
+Rules for every item:
+- "recommend": exactly one of the item's answers — the one that answers THAT card's question. Never answer a different
+  question: "did {owner} decide this?" is about whether these are {owner}'s words and decision, NOT whether it is still true.
+  If {owner} decided it and a newer record changed part of it, recommend "confirm_changed" and say what changed in
+  "changed" ("media is 12 GB since Dec 22 (E-0110 — reboot test)"). Recommend "decline" on such a card only if the words are
+  not {owner}'s.
+- "why": ONE plain sentence for {owner} that a stranger could follow from the card alone. Quote the words or name a record
+  WITH its title ("T-0098 — the experiment was explained and deleted"); never a bare id, never a [line number].
+- "already": if a record already says or settles it, that record as "ID — title (date)"; else "".
+- A note card ("question" with a proposed note): recommend "keep" only if the note is right AND still useful (if the
+  wording needs fixing, put the better wording in "note"); "dismiss" if it is wrong, already recorded, or something that only
+  happened and is done. A free question: "answer" with the answer in "answer", or "dismiss".
 - A question ONLY: "close": true when the context ALREADY settles it — a listed record says the same thing (evidence = its id)
-  or {owner} answered it or dropped it later in the conversation (evidence = the [line number]); then "answer" = what settled
-  it, one sentence. Otherwise "close": false.
+  or {owner} answered or dropped it later in the conversation (evidence = the [line number]); then "answer" = what settled
+  it. Otherwise "close": false.
 When unsure, recommend nothing ("recommend": ""). Never guess an approval for {owner}.
-Answer with JSON only: {{"items": [{{"n": 0, "recommend": "", "why": "", "answer": "", "close": false, "evidence": ""}}]}}"""
+Answer with JSON only: {{"items": [{{"n": 0, "recommend": "", "why": "", "changed": "", "already": "", "note": "",
+"answer": "", "close": false, "evidence": ""}}]}}"""
 
 
 def _now() -> str:
@@ -131,9 +148,15 @@ def _related(recs, it: dict, skip: set) -> list[dict]:
     return [h for h in hits if h["id"] not in targets and h["project"] not in skip][:5]
 
 
-def _card(n: int, it: dict, related: list[dict], convo: list[str]) -> str:
+def _card(n: int, it: dict, related: list[dict], convo: list[str], words: list[str] | None = None) -> str:
     kind = it["kind"]
-    lines = [f"## Item {n} — {kind} ({it['project']}) {it['id']}", f"What: {it.get('title') or ''}"]
+    question = {"approve": "Make this official?", "quote": "Did the owner decide this?", "fix": "Make this change?",
+                "question": "Keep this as a note?", "stale": "Still wanted?"}.get(kind, "")
+    lines = [f"## Item {n} — {kind} ({it['project']}) {it['id']} — card question: {question}",
+             f"What: {it.get('title') or ''}"]
+    if words:
+        lines.append("The owner's own words, where they were found:")
+        lines += ["  " + w for w in words]
     for k in ("text", "change", "quote"):
         if it.get(k):
             lines.append(f"{k.capitalize()}: {str(it[k])[:600]}")
@@ -186,7 +209,7 @@ def run(cur, model, summary: dict) -> None:
                             break
                         convo.append(line[:900])
                         size += len(line[:900])
-            sig = f"{it.get('since') or ''}@{top}"
+            sig = f"v{REC_VERSION}|{it.get('since') or ''}@{top}"
             if seen.get(f"{it['kind']}:{it['id']}", {}).get("sig") == sig:
                 continue
             todo.append((it, sig, convo, after))
@@ -205,7 +228,7 @@ def run(cur, model, summary: dict) -> None:
             for n, (it, _, convo, _a) in enumerate(batch):
                 r = _related(cur.recs, it, skip)
                 rel.append({x["id"] for x in r})
-                cards.append(_card(n, it, r, convo))
+                cards.append(_card(n, it, r, convo, _owner_words(cur, it)))
             reply, usage = model.ask(PROMPT.format(owner=cur.owner), "\n\n".join(cards))
             for k in used:
                 used[k] += int(usage.get(k) or 0)
@@ -228,10 +251,13 @@ def run(cur, model, summary: dict) -> None:
                         continue
                     except Exception:                          # noqa: BLE001 — answered meanwhile
                         continue
-                if act not in ANSWERS[it["kind"]] or (act == "answer" and not ans):
+                changed, already, note = (str(a.get(k) or "").strip()[:300] for k in ("changed", "already", "note"))
+                if act not in ANSWERS[it["kind"]] or (act == "answer" and not ans) or (act == "confirm_changed" and not changed) \
+                        or (act == "accept_swap" and it.get("type") not in ("duplicate", "contradiction")):
                     act = ""
-                recs_out[key] = {"sig": sig, "since": it.get("since") or "", "action": act, "why": why[:300],
-                                 "answer": ans[:300] if act == "answer" else "", "at": _now()}
+                recs_out[key] = {"sig": sig, "v": REC_VERSION, "since": it.get("since") or "", "action": act,
+                                 "why": why[:300], "answer": ans[:300] if act == "answer" else "", "changed": changed,
+                                 "already": already, "note": note if act == "keep" else "", "at": _now()}
                 out["recommended"] += bool(act)
     except AIError as e:
         out["note"] = f"stopped: {e}"
@@ -240,6 +266,30 @@ def run(cur, model, summary: dict) -> None:
     cur._update(fn)
     for k in summary["usage"]:
         summary["usage"][k] += used[k]
+
+
+def _owner_words(cur, it: dict) -> list[str]:
+    """For a "did the owner decide this?" card: each part of the quote and the owner's message it was found in."""
+    if it["kind"] != "quote":
+        return []
+    r = cur.recs.get(it["id"]) or {}
+    if not r.get("owner_quote"):
+        return []
+    from . import quotes
+    from .cards import Archive, _excerpt
+    import re as _re
+    arc = Archive(cur.data)
+    try:
+        out = []
+        for p in quotes.locate(arc.con, r["owner_quote"]) if arc.con is not None else []:
+            m = _re.match(r"archive:([^#]+)#(\d+)", p["where"])
+            msg = arc.message(m.group(1), int(m.group(2))) if m else None
+            out.append(f"part {p['part']}: “{p['text']}” → " + (f"found in the owner's message of {(msg['ts'] or '')[:10]}: "
+                                                               f"“{_excerpt(msg['text'], p['text'], 240)}”" if msg else
+                                                               "NOT found in the owner's messages"))
+        return out
+    finally:
+        arc.close()
 
 
 def _evidence_ok(ev: str, related: set, convo: list[str], after: int = 0) -> bool:
